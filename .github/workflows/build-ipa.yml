@@ -4,6 +4,12 @@ on:
   workflow_dispatch:
   push:
     branches: [ main ]
+    paths:
+      - 'Shared/**'
+      - 'OneGlanceApp/**'
+      - 'OneGlanceWidget/**'
+      - 'OneGlance.xcodeproj/**'
+      - '.github/workflows/build-ipa.yml'
 
 permissions:
   contents: write

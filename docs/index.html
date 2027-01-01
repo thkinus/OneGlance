@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="한눈에" />
+  <meta name="theme-color" id="meta-theme-color" content="#F5F3EF" />
+  <title>한눈에 — 오늘의 할 일</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+    body {
+      display: flex;
+      justify-content: center;
+      background: var(--canvas, #F5F3EF);
+      color: var(--text, #262421);
+      font-family: var(--font, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif);
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    #app {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--canvas);
+      padding-top: max(10px, env(safe-area-inset-top));
+      overflow: hidden;
+    }
+
+    /* Top Dynamic-Island-Style Status Pill */
+    .island-bar-wrap {
+      position: relative;
+      z-index: 30;
+      display: flex;
+      justify-content: center;
+      padding: 4px 16px 8px;
+      flex-shrink: 0;
+    }
+    .island-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      min-width: 164px;
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 999px;
+      background: #0c0d0f;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 0.2s ease, box-shadow 0.25s ease;
+    }
+    .island-pill:active { transform: scale(0.97); }
+    .border-green {
+      box-shadow: 0 0 0 1.8px rgba(52, 199, 89, 0.95), 0 0 10px rgba(52, 199, 89, 0.22);
+    }
+    .border-red {
+      box-shadow: 0 0 0 1.8px rgba(255, 59, 48, 0.95), 0 0 10px rgba(255, 59, 48, 0.22);
+    }
+    @keyframes subtleRedPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 2px rgba(255, 59, 48, 0.96), 0 0 12px rgba(255, 59, 48, 0.40);
+      }
+      50% {
+        box-shadow: 0 0 0 2px rgba(255, 59, 48, 0.25), 0 0 2px rgba(255, 59, 48, 0.08);
+      }
+    }
+    .border-overdue {
+      animation: subtleRedPulse 1.8s ease-in-out infinite;
+    }
+    @keyframes dotPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.28; transform: scale(0.84); }
+    }
+    .dot-pulse { animation: dotPulse 1.6s ease-in-out infinite; }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    /* Expanded Island Card */
+    .island-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.28);
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
+      z-index: 40;
+      display: none;
+    }
+    .island-backdrop.open { display: block; }
+    .island-expanded {
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      left: 14px;
+      right: 14px;
+      z-index: 45;
+      background: #0c0d0f;
+      color: #ffffff;
+      border-radius: 28px;
+      padding: 16px;
+      display: none;
+      box-shadow: 0 20px 44px rgba(0,0,0,0.36);
+    }
+    .island-expanded.open { display: block; }
+    .island-row-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      border: none;
+      background: transparent;
+      color: #ffffff;
+      font-size: 13px;
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .island-row-btn:active { background: rgba(255,255,255,0.12); }
+
+    /* Header */
+    .top-header {
+      padding: 4px 16px 12px;
+      flex-shrink: 0;
+    }
+    .header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .date-text {
+      font-size: 12px;
+      color: var(--sub-text);
+      font-weight: 500;
+    }
+    .title-line {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .title-line h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .percent-num {
+      font-size: 20px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 1px solid var(--divider);
+      background: var(--todo-card);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .icon-btn:active { transform: scale(0.94); }
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--divider);
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
+    }
+    .progress-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 6px;
+      font-size: 11.5px;
+      color: var(--sub-text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .h-divider {
+      height: 1px;
+      width: 100%;
+      background: var(--divider);
+      flex-shrink: 0;
+    }
+
+    /* Two-Column Split (Left: 할 일들 | Right: 한 일들) */
+    .columns {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .v-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 1px;
+      transform: translateX(-0.5px);
+      background: var(--divider);
+      pointer-events: none;
+      z-index: 5;
+    }
+    .col {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      transition: background-color 0.25s ease;
+    }
+    .col-todo { background: var(--todo-col); }
+    .col-done { background: var(--done-col); }
+
+    .col-header-wrap {
+      padding: 12px 10px 8px;
+      flex-shrink: 0;
+    }
+    .col-header-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--divider);
+      font-size: var(--header-size, 14px);
+      font-weight: 700;
+    }
+    .col-todo .col-header-box { background: var(--todo-card); color: var(--text); }
+    .col-done .col-header-box { background: var(--done-card); color: var(--sub-text); }
+
+    .count-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+    .col-todo .count-pill { background: var(--canvas); color: var(--text); }
+    .col-done .count-pill { background: var(--done-col); color: var(--sub-text); }
+
+    .task-list {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 2px 10px calc(92px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 48px 10px;
+      color: var(--sub-text);
+      font-size: 12.5px;
+      line-height: 1.55;
+      opacity: 0.8;
+    }
+
+    /* Task Card + Swipe Backdrop */
+    .card-wrap {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      flex-shrink: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: pan-y;
+    }
+    .swipe-cue {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      padding: 0 11px;
+      font-size: 11.5px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.12s ease;
+    }
+    .swipe-cue.right {
+      justify-content: flex-start;
+      background: rgba(52, 199, 89, 0.16);
+      color: #34C759;
+    }
+    .swipe-cue.left {
+      justify-content: flex-end;
+      background: rgba(128, 128, 128, 0.18);
+      color: var(--sub-text);
+    }
+    .task-card {
+      position: relative;
+      border-radius: 12px;
+      padding: 11px 11px;
+      border: 0.9px solid var(--divider);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: grab;
+    }
+    .task-card.todo { background: var(--todo-card); color: var(--text); }
+    .task-card.done { background: var(--done-card); color: var(--sub-text); }
+    .task-card.overdue { border: 1.25px solid rgba(255, 59, 48, 0.58); }
+
+    .card-main {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .card-title {
+      flex: 1;
+      font-size: var(--body-size, 14.5px);
+      line-height: 1.38;
+      word-break: break-word;
+    }
+    .task-card.todo .card-title { font-weight: 500; }
+    .task-card.done .card-title { text-decoration: line-through; font-weight: 400; }
+
+    .done-badge {
+      width: 15px;
+      height: 15px;
+      border-radius: 999px;
+      background: rgba(52, 199, 89, 0.9);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9.5px;
+      font-weight: 800;
+      margin-top: 2px;
+      flex-shrink: 0;
+    }
+    .overdue-tag {
+      margin-top: 5px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #FF3B30;
+    }
+    .done-time {
+      margin-top: 4px;
+      font-size: 10.5px;
+      color: var(--sub-text);
+      opacity: 0.78;
+    }
+
+    /* Corner '+' FAB */
+    .fab {
+      position: absolute;
+      right: 18px;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      z-index: 25;
+      width: 54px;
+      height: 54px;
+      border-radius: 999px;
+      border: none;
+      background: var(--fab-bg);
+      color: var(--fab-fg);
+      box-shadow: 0 8px 22px rgba(0,0,0,0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .fab:active { transform: scale(0.92); }
+
+    /* Bottom Sheets */
+    .sheet-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 60;
+      background: rgba(0, 0, 0, 0.38);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .sheet-overlay.open { display: flex; }
+    .sheet {
+      width: 100%;
+      max-height: 86%;
+      overflow-y: auto;
+      background: var(--todo-col);
+      color: var(--text);
+      border-radius: 26px 26px 0 0;
+      padding: 12px 20px calc(24px + env(safe-area-inset-bottom));
+      box-shadow: 0 -10px 30px rgba(0,0,0,0.2);
+    }
+    .sheet-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--divider);
+      margin: 0 auto 14px;
+    }
+    .sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .sheet-head button {
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 14px;
+      font-family: inherit;
+      cursor: pointer;
+      padding: 4px;
+    }
+    .sheet-head .primary-action { font-weight: 700; }
+    .sheet-head .muted-action { color: var(--sub-text); }
+    .text-input {
+      width: 100%;
+      padding: 13px 14px;
+      border-radius: 13px;
+      border: 1px solid var(--divider);
+      background: var(--todo-card);
+      color: var(--text);
+      font-size: 15px;
+      font-family: inherit;
+      outline: none;
+    }
+    .chip-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+    .chip-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .chip {
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--divider);
+      background: transparent;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--fab-bg);
+      color: var(--fab-fg);
+      border-color: var(--fab-bg);
+    }
+    .action-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--divider);
+    }
+    .action-btn {
+      flex: 1;
+      padding: 11px;
+      border-radius: 12px;
+      border: 1px solid var(--divider);
+      background: var(--todo-card);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .action-btn.danger {
+      border-color: rgba(255, 59, 48, 0.3);
+      background: rgba(255, 59, 48, 0.12);
+      color: #FF3B30;
+    }
+
+    /* Settings Controls */
+    .section-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--sub-text);
+      margin: 16px 0 8px;
+    }
+    .theme-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      margin-bottom: 6px;
+      border-radius: 12px;
+      border: 1px solid var(--divider);
+      background: var(--todo-card);
+      color: var(--text);
+      font-size: 13.5px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .theme-item.active { border-color: var(--text); }
+    .swatch {
+      width: 34px;
+      height: 22px;
+      border-radius: 6px;
+      overflow: hidden;
+      display: inline-flex;
+      border: 1px solid rgba(128,128,128,0.3);
+      margin-right: 10px;
+      vertical-align: middle;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
+    .opt-btn {
+      padding: 9px 10px;
+      border-radius: 11px;
+      border: 1px solid var(--divider);
+      background: var(--todo-card);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .opt-btn.active {
+      background: var(--fab-bg);
+      color: var(--fab-fg);
+      border-color: var(--fab-bg);
+    }
+    .setting-card {
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--divider);
+      background: var(--todo-card);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .install-tip {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px dashed var(--divider);
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--sub-text);
+    }
+
+    /* Toast */
+    .toast {
+      position: absolute;
+      left: 50%;
+      bottom: calc(86px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 70;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(15, 16, 18, 0.86);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Top Dynamic-Island-Style Status Pill -->
+    <div class="island-bar-wrap">
+      <div id="island-pill" class="island-pill" role="button" tabindex="0" aria-label="상단 상태 바 펼치기"></div>
+    </div>
+
+    <!-- Expanded Island Overlay -->
+    <div id="island-backdrop" class="island-backdrop"></div>
+    <div id="island-expanded" class="island-expanded"></div>
+
+    <!-- Top Progress Header -->
+    <header class="top-header">
+      <div class="header-row">
+        <div>
+          <div id="today-date" class="date-text"></div>
+          <div class="title-line">
+            <h1>오늘의 진행률</h1>
+            <span id="percent-readout" class="percent-num">0%</span>
+          </div>
+        </div>
+        <button id="btn-settings" class="icon-btn" type="button" aria-label="설정">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/>
+            <line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/>
+            <line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2" fill="currentColor"/>
+          </svg>
+        </button>
+      </div>
+      <div class="progress-track">
+        <div id="progress-fill" class="progress-fill" style="width:0%"></div>
+      </div>
+      <div class="progress-meta">
+        <span id="count-summary">완료 0 / 전체 0</span>
+        <span id="overdue-summary" style="font-weight:700"></span>
+      </div>
+    </header>
+
+    <div class="h-divider"></div>
+
+    <!-- Two-Column Split Layout: Left 할 일들 | Right 한 일들 -->
+    <main class="columns">
+      <section class="col col-todo" aria-label="할 일들">
+        <div class="col-header-wrap">
+          <div class="col-header-box">
+            <span>할 일들</span>
+            <span id="todo-count" class="count-pill">0</span>
+          </div>
+        </div>
+        <div id="list-todo" class="task-list"></div>
+      </section>
+
+      <div class="v-divider"></div>
+
+      <section class="col col-done" aria-label="한 일들">
+        <div class="col-header-wrap">
+          <div class="col-header-box">
+            <span>한 일들</span>
+            <span id="done-count" class="count-pill">0</span>
+          </div>
+        </div>
+        <div id="list-done" class="task-list"></div>
+      </section>
+    </main>
+
+    <!-- Bottom-Right Corner '+' Button -->
+    <button id="btn-add" class="fab" type="button" aria-label="할 일 추가">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+    </button>
+
+    <!-- Add / Edit Sheet -->
+    <div id="editor-overlay" class="sheet-overlay">
+      <div class="sheet" role="dialog" aria-modal="true">
+        <div class="sheet-handle"></div>
+        <div class="sheet-head">
+          <button id="editor-cancel" class="muted-action" type="button">취소</button>
+          <strong id="editor-heading" style="font-size:15px">할 일 추가</strong>
+          <button id="editor-save" class="primary-action" type="button">추가</button>
+        </div>
+        <input id="editor-input" class="text-input" type="text" maxlength="80" placeholder="해야 할 일을 입력하세요" autocomplete="off" />
+        <div class="chip-row">
+          <span style="font-size:12.5px; color:var(--sub-text); font-weight:600">목표일</span>
+          <div class="chip-group">
+            <button type="button" class="chip" data-due="today">오늘</button>
+            <button type="button" class="chip" data-due="tomorrow">내일</button>
+            <button type="button" class="chip" data-due="yesterday">어제 (지연)</button>
+          </div>
+        </div>
+        <div id="editor-edit-actions" class="action-row" style="display:none">
+          <button id="editor-toggle" class="action-btn" type="button">완료로 옮기기</button>
+          <button id="editor-delete" class="action-btn danger" type="button">삭제하기</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Sheet -->
+    <div id="settings-overlay" class="sheet-overlay">
+      <div class="sheet" role="dialog" aria-modal="true">
+        <div class="sheet-handle"></div>
+        <div class="sheet-head">
+          <strong style="font-size:16px">설정</strong>
+          <button id="settings-close" class="primary-action" type="button">완료</button>
+        </div>
+
+        <div class="section-label">부드러운 무채색 테마 (할 일 / 한 일 구분)</div>
+        <div id="theme-list"></div>
+
+        <div class="section-label">폰트 스타일 (기기 내장 · 추가 용량 0 KB)</div>
+        <div id="font-list" class="grid-2"></div>
+
+        <div class="section-label">글자 크기</div>
+        <div id="size-list" class="grid-3"></div>
+
+        <div class="section-label">지연 표시 및 저장공간</div>
+        <div class="setting-card" style="margin-bottom:8px">
+          <div>
+            <div style="font-weight:700">1일 이상 지연 시 은은한 빨간 반짝임</div>
+            <div style="font-size:11.5px; color:var(--sub-text); margin-top:2px">사용에 방해되지 않게 부드럽게 강조</div>
+          </div>
+          <input id="toggle-pulse" type="checkbox" style="width:18px; height:18px; accent-color:#FF3B30" />
+        </div>
+
+        <div class="setting-card" style="margin-bottom:8px">
+          <span>현재 저장 데이터 크기</span>
+          <strong id="storage-size" style="font-variant-numeric:tabular-nums">0 B</strong>
+        </div>
+
+        <button id="btn-clear-done" class="action-btn danger" type="button" style="width:100%">완료된 항목 모두 비우기</button>
+
+        <div class="install-tip">
+          <strong>아이폰 홈 화면에 앱처럼 추가하기</strong><br/>
+          Safari 하단 <strong>공유 버튼(□↑)</strong> → <strong>홈 화면에 추가</strong>를 누르면 저장공간 부담 없이(약 25 KB) 바로 앱처럼 실행됩니다.<br/>
+          <span style="opacity:0.8">※ 실제 iOS 다이나믹 아일랜드 연동은 함께 제공되는 네이티브 .ipa 설치 시 동작합니다.</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+  </div>
+
+  <script>
+    const THEMES = {
+      warmPaper: {
+        name: '따뜻한 종이',
+        canvas: '#F5F3EF', todoCol: '#FAF9F6', doneCol: '#ECE9E3',
+        todoCard: '#FFFFFF', doneCard: '#E2DFD8',
+        text: '#262421', subText: '#76716A', divider: '#D8D3CA',
+        fabBg: '#242528', fabFg: '#FFFFFF'
+      },
+      mistGray: {
+        name: '안개 회색',
+        canvas: '#F0F2F4', todoCol: '#F6F7F9', doneCol: '#E6E9ED',
+        todoCard: '#FFFFFF', doneCard: '#DCE0E5',
+        text: '#20242A', subText: '#6B727D', divider: '#D1D6DC',
+        fabBg: '#242528', fabFg: '#FFFFFF'
+      },
+      softCharcoal: {
+        name: '부드러운 차콜',
+        canvas: '#191A1C', todoCol: '#202225', doneCol: '#151618',
+        todoCard: '#2A2C30', doneCard: '#1D1E21',
+        text: '#ECEEF1', subText: '#8E939B', divider: '#33363B',
+        fabBg: '#E5E7EB', fabFg: '#17181A'
+      },
+      cloudWhite: {
+        name: '클라우드 화이트',
+        canvas: '#F8F8F9', todoCol: '#FFFFFF', doneCol: '#EFEFF2',
+        todoCard: '#FBFBFD', doneCard: '#E5E6EA',
+        text: '#1C1D20', subText: '#70737B', divider: '#DCDDE2',
+        fabBg: '#242528', fabFg: '#FFFFFF'
+      },
+      sandNeutral: {
+        name: '모래 무채색',
+        canvas: '#F2EFEA', todoCol: '#F8F6F2', doneCol: '#E8E3DC',
+        todoCard: '#FFFFFF', doneCard: '#DED9D0',
+        text: '#2A2622', subText: '#7B746B', divider: '#D4CEC5',
+        fabBg: '#242528', fabFg: '#FFFFFF'
+      }
+    };
+
+    const FONTS = {
+      system: { name: '기본 산세리프', css: '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif' },
+      rounded: { name: '부드러운 둥근체', css: 'ui-rounded, "SF Pro Rounded", "Apple SD Gothic Neo", sans-serif' },
+      serif: { name: '단정한 명조체', css: 'ui-serif, Georgia, "AppleMyungjo", serif' },
+      mono: { name: '깔끔한 고정폭', css: 'ui-monospace, SFMono-Regular, Menlo, monospace' }
+    };
+
+    const SIZES = {
+      small: { name: '작게', body: '13px', header: '13px' },
+      medium: { name: '보통', body: '14.5px', header: '14px' },
+      large: { name: '크게', body: '16px', header: '15.5px' }
+    };
+
+    const STORAGE_KEY = 'oneglance_web_v1';
+
+    function startOfDayMs(date) {
+      const d = new Date(date);
+      d.setHours(0, 0, 0, 0);
+      return d.getTime();
+    }
+
+    function overdueDays(item) {
+      if (item.isDone) return 0;
+      const diffMs = startOfDayMs(Date.now()) - startOfDayMs(item.dueAt || item.createdAt);
+      return Math.max(0, Math.round(diffMs / 86400000));
+    }
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (_) {}
+      const now = Date.now();
+      return {
+        items: [
+          { id: 's1', title: '오른쪽으로 밀어서 완료해보기', isDone: false, createdAt: now, dueAt: now, completedAt: null },
+          { id: 's2', title: '꾹 눌러서 수정·삭제해보기', isDone: false, createdAt: now, dueAt: now, completedAt: null },
+          { id: 's3', title: '완료된 일은 왼쪽으로 밀어 되돌리기', isDone: true, createdAt: now, dueAt: now, completedAt: now }
+        ],
+        settings: { theme: 'warmPaper', font: 'system', size: 'medium', subtlePulse: true }
+      };
+    }
+
+    let data = loadData();
+    let editingId = null;
+    let selectedDueKey = 'today';
+    let islandOpen = false;
+
+    function persist() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (_) {}
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(t._tid);
+      t._tid = setTimeout(() => t.classList.remove('show'), 1600);
+    }
+
+    function getMetrics() {
+      const pending = data.items
+        .filter(i => !i.isDone)
+        .sort((a, b) => overdueDays(b) - overdueDays(a) || b.createdAt - a.createdAt);
+      const done = data.items
+        .filter(i => i.isDone)
+        .sort((a, b) => (b.completedAt || b.createdAt) - (a.completedAt || a.createdAt));
+      const overdue = pending.filter(i => overdueDays(i) >= 1);
+      const total = data.items.length;
+      const percent = total === 0 ? 100 : Math.round((done.length / total) * 100);
+      const status = pending.length === 0 ? 'allDone' : (overdue.length > 0 ? 'overdue' : 'pending');
+      return { pending, done, overdue, total, percent, status };
+    }
+
+    function applyTheme() {
+      const t = THEMES[data.settings.theme] || THEMES.warmPaper;
+      const f = FONTS[data.settings.font] || FONTS.system;
+      const s = SIZES[data.settings.size] || SIZES.medium;
+      const root = document.documentElement.style;
+      root.setProperty('--canvas', t.canvas);
+      root.setProperty('--todo-col', t.todoCol);
+      root.setProperty('--done-col', t.doneCol);
+      root.setProperty('--todo-card', t.todoCard);
+      root.setProperty('--done-card', t.doneCard);
+      root.setProperty('--text', t.text);
+      root.setProperty('--sub-text', t.subText);
+      root.setProperty('--divider', t.divider);
+      root.setProperty('--fab-bg', t.fabBg);
+      root.setProperty('--fab-fg', t.fabFg);
+      root.setProperty('--font', f.css);
+      root.setProperty('--body-size', s.body);
+      root.setProperty('--header-size', s.header);
+      document.getElementById('meta-theme-color').setAttribute('content', t.canvas);
+    }
+
+    function formatTime(ts) {
+      if (!ts) return '';
+      const d = new Date(ts);
+      return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')} 완료`;
+    }
+
+    function renderIsland(m) {
+      const pill = document.getElementById('island-pill');
+      const exp = document.getElementById('island-expanded');
+      const backdrop = document.getElementById('island-backdrop');
+      const statusColor = m.status === 'allDone' ? '#34C759' : '#FF3B30';
+      const borderClass = m.status === 'allDone'
+        ? 'border-green'
+        : (m.status === 'overdue' && data.settings.subtlePulse ? 'border-overdue' : 'border-red');
+
+      pill.className = `island-pill ${borderClass}`;
+      pill.innerHTML = `
+        <span style="display:inline-flex;align-items:center;gap:6px">
+          <span class="status-dot ${m.status === 'overdue' && data.settings.subtlePulse ? 'dot-pulse' : ''}" style="background:${statusColor}"></span>
+          <span>${m.status === 'allDone' ? '<span style="color:#34C759">✓ 완료</span>' : `${m.pending.length}개 남음`}</span>
+        </span>
+        <span style="font-variant-numeric:tabular-nums;color:${m.status === 'allDone' ? '#34C759' : '#ffffff'}">${m.percent}%</span>
+      `;
+
+      if (!islandOpen) {
+        backdrop.classList.remove('open');
+        exp.classList.remove('open');
+        return;
+      }
+
+      backdrop.classList.add('open');
+      exp.className = `island-expanded open ${borderClass}`;
+      const top = m.pending.slice(0, 4);
+      const rows = top.length === 0
+        ? `<div style="display:flex;align-items:center;gap:8px;padding:8px 4px;font-size:13px;color:rgba(255,255,255,0.9)">
+             <span style="width:18px;height:18px;border-radius:999px;background:#34C759;color:#000;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800">✓</span>
+             <span>오늘 해야 할 일을 모두 끝냈어요!</span>
+           </div>`
+        : top.map(item => {
+            const d = overdueDays(item);
+            return `
+              <button type="button" class="island-row-btn" data-quick-done="${item.id}">
+                <span style="display:flex;align-items:center;gap:8px;min-width:0">
+                  <span style="width:14px;height:14px;border-radius:999px;border:1.5px solid ${d >= 1 ? '#FF3B30' : 'rgba(255,255,255,0.55)'};flex-shrink:0"></span>
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(item.title)}</span>
+                </span>
+                ${d >= 1
+                  ? `<span style="font-size:10.5px;font-weight:700;color:#FF3B30;background:rgba(255,59,48,0.2);padding:2px 7px;border-radius:999px;flex-shrink:0">+${d}일</span>`
+                  : `<span style="font-size:10.5px;color:rgba(255,255,255,0.45);flex-shrink:0">완료</span>`}
+              </button>`;
+          }).join('');
+
+      exp.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="status-dot ${m.status === 'overdue' && data.settings.subtlePulse ? 'dot-pulse' : ''}" style="background:${statusColor}"></span>
+            <div>
+              <div style="font-size:13.5px;font-weight:700">오늘의 할 일</div>
+              <div style="font-size:11.5px;color:${m.status === 'overdue' ? '#FF3B30' : 'rgba(255,255,255,0.62)'}">
+                ${m.status === 'allDone' ? `모두 완료 (${m.done.length}/${m.total})` : m.status === 'overdue' ? `1일+ 지연 ${m.overdue.length}건 · 남은 일 ${m.pending.length}건` : `남은 일 ${m.pending.length}건`}
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;color:${m.status === 'allDone' ? '#34C759' : '#fff'}">${m.percent}%</span>
+            <button id="btn-close-island" type="button" style="border:none;background:rgba(255,255,255,0.16);color:#fff;font-size:11.5px;font-weight:600;padding:5px 10px;border-radius:999px;cursor:pointer">접기</button>
+          </div>
+        </div>
+        <div style="height:4px;border-radius:999px;background:rgba(255,255,255,0.16);overflow:hidden;margin-bottom:10px">
+          <div style="height:100%;width:${Math.max(4, m.percent)}%;background:${statusColor};border-radius:999px"></div>
+        </div>
+        <div>${rows}</div>
+      `;
+
+      exp.querySelector('#btn-close-island').addEventListener('click', () => {
+        islandOpen = false;
+        render();
+      });
+      exp.querySelectorAll('[data-quick-done]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          toggleDone(btn.dataset.quickDone, true);
+        });
+      });
+    }
+
+    function buildCard(item) {
+      const days = overdueDays(item);
+      const isOverdue = !item.isDone && days >= 1;
+
+      const wrap = document.createElement('div');
+      wrap.className = 'card-wrap';
+
+      const cue = document.createElement('div');
+      cue.className = `swipe-cue ${item.isDone ? 'left' : 'right'}`;
+      cue.textContent = item.isDone ? '← 되돌리기' : '완료 →';
+
+      const card = document.createElement('div');
+      card.className = `task-card ${item.isDone ? 'done' : 'todo'} ${isOverdue ? 'overdue' : ''}`;
+
+      const prefix = item.isDone
+        ? `<span class="done-badge">✓</span>`
+        : (isOverdue ? `<span class="status-dot ${data.settings.subtlePulse ? 'dot-pulse' : ''}" style="background:#FF3B30;margin-top:6px;width:7px;height:7px"></span>` : '');
+
+      const meta = isOverdue
+        ? `<div class="overdue-tag">${days}일 지연됨</div>`
+        : (item.isDone && item.completedAt ? `<div class="done-time">${formatTime(item.completedAt)}</div>` : '');
+
+      card.innerHTML = `
+        <div class="card-main">
+          ${prefix}
+          <div class="card-title">${escapeHtml(item.title)}</div>
+        </div>
+        ${meta}
+      `;
+
+      let startX = 0, startY = 0, dx = 0, active = false, horizontal = false, moved = false, holdTimer = null;
+
+      card.addEventListener('pointerdown', (e) => {
+        if (e.button === 2) return;
+        startX = e.clientX;
+        startY = e.clientY;
+        dx = 0;
+        active = true;
+        horizontal = false;
+        moved = false;
+        card.style.transition = 'none';
+        try { card.setPointerCapture(e.pointerId); } catch (_) {}
+
+        holdTimer = setTimeout(() => {
+          if (!moved) {
+            active = false;
+            if (navigator.vibrate) navigator.vibrate(15);
+            openEditor(item.id);
+          }
+        }, 420);
+      });
+
+      card.addEventListener('pointermove', (e) => {
+        if (!active) return;
+        const curX = e.clientX - startX;
+        const curY = e.clientY - startY;
+        if (Math.abs(curX) > 7 || Math.abs(curY) > 7) {
+          moved = true;
+          clearTimeout(holdTimer);
+        }
+        if (!horizontal) {
+          if (Math.abs(curX) > Math.abs(curY) * 1.15 && Math.abs(curX) > 8) {
+            horizontal = true;
+          } else {
+            return;
+          }
+        }
+        if (!item.isDone && curX > 0) {
+          dx = Math.min(curX * 0.85, 84);
+        } else if (item.isDone && curX < 0) {
+          dx = Math.max(curX * 0.85, -84);
+        } else {
+          dx = curX * 0.14;
+        }
+        card.style.transform = `translateX(${dx}px)`;
+        cue.style.opacity = String(Math.min(1, Math.abs(dx) / 44));
+      });
+
+      function endGesture() {
+        clearTimeout(holdTimer);
+        if (!active) return;
+        active = false;
+        card.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)';
+        cue.style.opacity = '0';
+
+        const shouldComplete = !item.isDone && dx >= 44;
+        const shouldUndo = item.isDone && dx <= -44;
+
+        if (shouldComplete || shouldUndo) {
+          if (navigator.vibrate) navigator.vibrate(12);
+          card.style.transform = `translateX(${shouldComplete ? 130 : -130}px)`;
+          setTimeout(() => toggleDone(item.id, false), 140);
+        } else {
+          card.style.transform = 'translateX(0px)';
+        }
+      }
+
+      card.addEventListener('pointerup', endGesture);
+      card.addEventListener('pointercancel', endGesture);
+      card.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        clearTimeout(holdTimer);
+        openEditor(item.id);
+      });
+
+      wrap.appendChild(cue);
+      wrap.appendChild(card);
+      return wrap;
+    }
+
+    function render() {
+      applyTheme();
+      const m = getMetrics();
+      const statusColor = m.status === 'allDone' ? '#34C759' : '#FF3B30';
+
+      const pct = document.getElementById('percent-readout');
+      pct.textContent = `${m.percent}%`;
+      pct.style.color = statusColor;
+
+      const fill = document.getElementById('progress-fill');
+      fill.style.width = `${Math.max(4, m.percent)}%`;
+      fill.style.background = statusColor;
+
+      document.getElementById('count-summary').textContent = `완료 ${m.done.length} / 전체 ${m.total}`;
+      const overEl = document.getElementById('overdue-summary');
+      if (m.overdue.length > 0) {
+        overEl.textContent = `1일+ 지연 ${m.overdue.length}건`;
+        overEl.style.color = '#FF3B30';
+      } else if (m.pending.length === 0 && m.total > 0) {
+        overEl.textContent = '오늘 할 일 모두 완료';
+        overEl.style.color = '#34C759';
+      } else {
+        overEl.textContent = `남은 일 ${m.pending.length}건`;
+        overEl.style.color = 'var(--sub-text)';
+      }
+
+      document.getElementById('todo-count').textContent = m.pending.length;
+      document.getElementById('done-count').textContent = m.done.length;
+
+      const todoList = document.getElementById('list-todo');
+      todoList.innerHTML = '';
+      if (m.pending.length === 0) {
+        todoList.innerHTML = `<div class="empty-state">✓<br/>모든 할 일을<br/>끝냈어요!</div>`;
+      } else {
+        m.pending.forEach(item => todoList.appendChild(buildCard(item)));
+      }
+
+      const doneList = document.getElementById('list-done');
+      doneList.innerHTML = '';
+      if (m.done.length === 0) {
+        doneList.innerHTML = `<div class="empty-state">→<br/>완료한 일을<br/>오른쪽으로 밀어보세요</div>`;
+      } else {
+        m.done.forEach(item => doneList.appendChild(buildCard(item)));
+      }
+
+      const bytes = new Blob([JSON.stringify(data)]).size;
+      document.getElementById('storage-size').textContent = bytes < 1024 ? `${bytes} B` : `${(bytes/1024).toFixed(1)} KB`;
+
+      renderIsland(m);
+      persist();
+    }
+
+    function toggleDone(id, fromIsland) {
+      const item = data.items.find(i => i.id === id);
+      if (!item) return;
+      item.isDone = !item.isDone;
+      item.completedAt = item.isDone ? Date.now() : null;
+      showToast(item.isDone ? (fromIsland ? '상단 바에서 완료!' : '한 일들로 옮겼어요') : '할 일들로 되돌렸어요');
+      render();
+    }
+
+    function dueTimestampForKey(key) {
+      const now = new Date();
+      if (key === 'tomorrow') now.setDate(now.getDate() + 1);
+      if (key === 'yesterday') now.setDate(now.getDate() - 1);
+      return now.getTime();
+    }
+
+    function openEditor(id = null) {
+      editingId = id;
+      const overlay = document.getElementById('editor-overlay');
+      const heading = document.getElementById('editor-heading');
+      const saveBtn = document.getElementById('editor-save');
+      const input = document.getElementById('editor-input');
+      const actions = document.getElementById('editor-edit-actions');
+      const toggleBtn = document.getElementById('editor-toggle');
+
+      if (id) {
+        const item = data.items.find(i => i.id === id);
+        if (!item) return;
+        heading.textContent = '할 일 수정';
+        saveBtn.textContent = '저장';
+        input.value = item.title;
+        const diff = Math.round((startOfDayMs(item.dueAt || item.createdAt) - startOfDayMs(Date.now())) / 86400000);
+        selectedDueKey = diff <= -1 ? 'yesterday' : (diff >= 1 ? 'tomorrow' : 'today');
+        actions.style.display = 'flex';
+        toggleBtn.textContent = item.isDone ? '할 일로 되돌리기' : '완료로 옮기기';
+      } else {
+        heading.textContent = '할 일 추가';
+        saveBtn.textContent = '추가';
+        input.value = '';
+        selectedDueKey = 'today';
+        actions.style.display = 'none';
+      }
+
+      document.querySelectorAll('[data-due]').forEach(c => {
+        c.classList.toggle('active', c.dataset.due === selectedDueKey);
+      });
+      overlay.classList.add('open');
+      setTimeout(() => input.focus(), 80);
+    }
+
+    function closeEditor() {
+      document.getElementById('editor-overlay').classList.remove('open');
+      editingId = null;
+    }
+
+    function saveEditor() {
+      const text = document.getElementById('editor-input').value.trim();
+      if (!text) return;
+      const dueAt = dueTimestampForKey(selectedDueKey);
+
+      if (editingId) {
+        const item = data.items.find(i => i.id === editingId);
+        if (item) {
+          item.title = text;
+          item.dueAt = dueAt;
+          showToast('할 일을 수정했어요');
+        }
+      } else {
+        data.items.unshift({
+          id: 't' + Date.now() + Math.random().toString(16).slice(2, 6),
+          title: text,
+          isDone: false,
+          createdAt: Date.now(),
+          dueAt,
+          completedAt: null
+        });
+        showToast('새 할 일을 추가했어요');
+      }
+      closeEditor();
+      render();
+    }
+
+    function renderSettings() {
+      const themeList = document.getElementById('theme-list');
+      themeList.innerHTML = '';
+      Object.entries(THEMES).forEach(([k, t]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `theme-item ${data.settings.theme === k ? 'active' : ''}`;
+        btn.innerHTML = `
+          <span>
+            <span class="swatch"><span style="width:50%;background:${t.todoCol}"></span><span style="width:50%;background:${t.doneCol}"></span></span>
+            ${t.name}
+          </span>
+          <strong>${data.settings.theme === k ? '✓' : ''}</strong>
+        `;
+        btn.addEventListener('click', () => {
+          data.settings.theme = k;
+          render();
+          renderSettings();
+        });
+        themeList.appendChild(btn);
+      });
+
+      const fontList = document.getElementById('font-list');
+      fontList.innerHTML = '';
+      Object.entries(FONTS).forEach(([k, f]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `opt-btn ${data.settings.font === k ? 'active' : ''}`;
+        btn.style.fontFamily = f.css;
+        btn.textContent = f.name;
+        btn.addEventListener('click', () => {
+          data.settings.font = k;
+          render();
+          renderSettings();
+        });
+        fontList.appendChild(btn);
+      });
+
+      const sizeList = document.getElementById('size-list');
+      sizeList.innerHTML = '';
+      Object.entries(SIZES).forEach(([k, s]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `opt-btn ${data.settings.size === k ? 'active' : ''}`;
+        btn.textContent = s.name;
+        btn.addEventListener('click', () => {
+          data.settings.size = k;
+          render();
+          renderSettings();
+        });
+        sizeList.appendChild(btn);
+      });
+
+      document.getElementById('toggle-pulse').checked = data.settings.subtlePulse;
+    }
+
+    // Bindings
+    document.getElementById('island-pill').addEventListener('click', () => {
+      islandOpen = !islandOpen;
+      render();
+    });
+    document.getElementById('island-backdrop').addEventListener('click', () => {
+      islandOpen = false;
+      render();
+    });
+
+    document.getElementById('btn-add').addEventListener('click', () => openEditor(null));
+    document.getElementById('editor-cancel').addEventListener('click', closeEditor);
+    document.getElementById('editor-save').addEventListener('click', saveEditor);
+    document.getElementById('editor-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') saveEditor();
+    });
+    document.getElementById('editor-overlay').addEventListener('click', (e) => {
+      if (e.target.id === 'editor-overlay') closeEditor();
+    });
+    document.querySelectorAll('[data-due]').forEach(chip => {
+      chip.addEventListener('click', () => {
+        selectedDueKey = chip.dataset.due;
+        document.querySelectorAll('[data-due]').forEach(c => {
+          c.classList.toggle('active', c.dataset.due === selectedDueKey);
+        });
+      });
+    });
+    document.getElementById('editor-toggle').addEventListener('click', () => {
+      if (editingId) {
+        const id = editingId;
+        closeEditor();
+        toggleDone(id, false);
+      }
+    });
+    document.getElementById('editor-delete').addEventListener('click', () => {
+      if (editingId) {
+        data.items = data.items.filter(i => i.id !== editingId);
+        closeEditor();
+        showToast('할 일을 삭제했어요');
+        render();
+      }
+    });
+
+    document.getElementById('btn-settings').addEventListener('click', () => {
+      renderSettings();
+      document.getElementById('settings-overlay').classList.add('open');
+    });
+    document.getElementById('settings-close').addEventListener('click', () => {
+      document.getElementById('settings-overlay').classList.remove('open');
+    });
+    document.getElementById('settings-overlay').addEventListener('click', (e) => {
+      if (e.target.id === 'settings-overlay') {
+        document.getElementById('settings-overlay').classList.remove('open');
+      }
+    });
+    document.getElementById('toggle-pulse').addEventListener('change', (e) => {
+      data.settings.subtlePulse = e.target.checked;
+      render();
+    });
+    document.getElementById('btn-clear-done').addEventListener('click', () => {
+      data.items = data.items.filter(i => !i.isDone);
+      showToast('완료된 항목을 비웠어요');
+      render();
+    });
+
+    // Date label
+    const now = new Date();
+    const days = ['일', '월', '화', '수', '목', '금', '토'];
+    document.getElementById('today-date').textContent =
+      `${now.getMonth() + 1}월 ${now.getDate()}일 ${days[now.getDay()]}요일`;
+
+    // Register lightweight offline Service Worker
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    render();
+  </script>
+</body>
+</html>
