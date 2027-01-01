@@ -8,6 +8,13 @@
   <meta name="apple-mobile-web-app-title" content="한눈에" />
   <meta name="theme-color" id="meta-theme-color" content="#F5F3EF" />
   <title>한눈에 — 오늘의 할 일</title>
+  <meta name="description" content="해야 할 일과 한 일을 한눈에 정리하는 초경량 할 일 앱" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://thkinus.github.io/OneGlance/" />
+  <meta property="og:title" content="한눈에 (OneGlance) — 오늘의 할 일" />
+  <meta property="og:description" content="왼쪽은 할 일, 오른쪽은 한 일! 슬라이드로 깔끔하게 관리하는 초경량 할 일 앱" />
+  <meta property="og:image" content="https://thkinus.github.io/OneGlance/og-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon-180.png" />
   <style>
@@ -639,6 +646,84 @@
       color: var(--sub-text);
     }
 
+    /* Share Sheet & Shared List Banner */
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .share-option {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 14px;
+      margin-bottom: 8px;
+      border-radius: 14px;
+      border: 1px solid var(--divider);
+      background: var(--todo-card);
+      color: var(--text);
+      text-align: left;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .share-option:active { transform: scale(0.99); }
+    .share-option-title { font-size: 14px; font-weight: 700; }
+    .share-option-desc { font-size: 11.5px; color: var(--sub-text); margin-top: 2px; line-height: 1.4; }
+    .share-url-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 11px;
+      border: 1px solid var(--divider);
+      background: var(--canvas);
+      font-size: 12px;
+      color: var(--sub-text);
+    }
+    .share-url-text {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+    }
+    .shared-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 0 12px 8px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--divider);
+      background: var(--todo-card);
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    .shared-banner.open { display: flex; }
+    .shared-banner-btns { display: flex; gap: 6px; flex-shrink: 0; }
+    .mini-pill-btn {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--divider);
+      background: transparent;
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .mini-pill-btn.primary {
+      background: var(--fab-bg);
+      color: var(--fab-fg);
+      border-color: var(--fab-bg);
+    }
+
     /* Toast */
     .toast {
       position: absolute;
@@ -667,6 +752,15 @@
       <div id="island-pill" class="island-pill" role="button" tabindex="0" aria-label="상단 상태 바 펼치기"></div>
     </div>
 
+    <!-- Shared List Preview Banner (shown when opening a #share=... link) -->
+    <div id="shared-banner" class="shared-banner" role="status">
+      <span id="shared-banner-text" style="font-weight:600">공유받은 할 일 목록 미리보기</span>
+      <div class="shared-banner-btns">
+        <button id="btn-import-shared" class="mini-pill-btn primary" type="button">내 목록에 가져오기</button>
+        <button id="btn-exit-shared" class="mini-pill-btn" type="button">내 목록</button>
+      </div>
+    </div>
+
     <!-- Expanded Island Overlay -->
     <div id="island-backdrop" class="island-backdrop"></div>
     <div id="island-expanded" class="island-expanded"></div>
@@ -681,13 +775,22 @@
             <span id="percent-readout" class="percent-num">0%</span>
           </div>
         </div>
-        <button id="btn-settings" class="icon-btn" type="button" aria-label="설정">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/>
-            <line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/>
-            <line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2" fill="currentColor"/>
-          </svg>
-        </button>
+        <div class="header-actions">
+          <button id="btn-share" class="icon-btn" type="button" aria-label="공유하기" title="다른 사람에게 공유">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/>
+              <polyline points="16 6 12 2 8 6"/>
+              <line x1="12" y1="2" x2="12" y2="15"/>
+            </svg>
+          </button>
+          <button id="btn-settings" class="icon-btn" type="button" aria-label="설정">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/>
+              <line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/>
+              <line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2" fill="currentColor"/>
+            </svg>
+          </button>
+        </div>
       </div>
       <div class="progress-track">
         <div id="progress-fill" class="progress-fill" style="width:0%"></div>
@@ -807,6 +910,46 @@
       </div>
     </div>
 
+    <!-- Share Sheet Modal -->
+    <div id="share-overlay" class="sheet-overlay">
+      <div class="sheet" role="dialog" aria-modal="true">
+        <div class="sheet-handle"></div>
+        <div class="sheet-head">
+          <strong style="font-size:16px">다른 사람에게 공유</strong>
+          <button id="share-close" class="primary-action" type="button">닫기</button>
+        </div>
+
+        <button id="btn-share-app" class="share-option" type="button">
+          <div>
+            <div class="share-option-title">앱 링크 공유하기</div>
+            <div class="share-option-desc">상대방도 자기만의 할 일 앱으로 바로 쓸 수 있어요 (내 할 일은 보이지 않음)</div>
+          </div>
+          <span style="font-size:13px;font-weight:700;opacity:0.75;flex-shrink:0">공유</span>
+        </button>
+
+        <button id="btn-share-list-link" class="share-option" type="button">
+          <div>
+            <div class="share-option-title">내 할 일 목록을 링크로 공유하기</div>
+            <div class="share-option-desc">현재 내 할 일·완료 상태를 링크에 담아 보내고 상대방이 보거나 복사할 수 있어요</div>
+          </div>
+          <span style="font-size:13px;font-weight:700;opacity:0.75;flex-shrink:0">링크</span>
+        </button>
+
+        <button id="btn-share-text" class="share-option" type="button">
+          <div>
+            <div class="share-option-title">카톡·메신저용 텍스트로 공유하기</div>
+            <div class="share-option-desc">오늘 진행률(%)과 할 일·한 일 목록을 깔끔한 체크리스트 문자로 복사·전송해요</div>
+          </div>
+          <span style="font-size:13px;font-weight:700;opacity:0.75;flex-shrink:0">텍스트</span>
+        </button>
+
+        <div class="share-url-box">
+          <span id="share-url-preview" class="share-url-text">https://thkinus.github.io/OneGlance/</span>
+          <button id="btn-copy-app-url" class="mini-pill-btn primary" type="button">링크 복사</button>
+        </div>
+      </div>
+    </div>
+
     <div id="toast" class="toast"></div>
   </div>
 
@@ -893,11 +1036,16 @@
     }
 
     let data = loadData();
+    let sharedPreviewItems = null;
     let editingId = null;
     let editorPinned = false;
     let islandOpen = false;
 
     const PIN_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 3a1 1 0 0 1 .7.29l4 4a1 1 0 0 1-1.41 1.42L18 7.41l-3.29 3.3.94 3.74a1 1 0 0 1-.26.95l-2 2a1 1 0 0 1-1.42 0L8.8 14.23l-4.1 4.1a1 1 0 1 1-1.41-1.42l4.1-4.1L4.2 9.63a1 1 0 0 1 0-1.41l2-2a1 1 0 0 1 .95-.26l3.74.94L14.2 3.6 12.9 2.3A1 1 0 0 1 13.6 1h.4L16 3Z"/></svg>';
+
+    function activeItems() {
+      return sharedPreviewItems || data.items;
+    }
 
     function persist() {
       try {
@@ -918,14 +1066,15 @@
     }
 
     function getMetrics() {
-      const pending = data.items
+      const src = activeItems();
+      const pending = src
         .filter(i => !i.isDone)
         .sort((a, b) => Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned)) || overdueDays(b) - overdueDays(a) || b.createdAt - a.createdAt);
-      const done = data.items
+      const done = src
         .filter(i => i.isDone)
         .sort((a, b) => (b.completedAt || b.createdAt) - (a.completedAt || a.createdAt));
       const overdue = pending.filter(i => overdueDays(i) >= 1);
-      const total = data.items.length;
+      const total = src.length;
       const percent = total === 0 ? 100 : Math.round((done.length / total) * 100);
       const status = pending.length === 0 ? 'allDone' : (overdue.length > 0 ? 'overdue' : 'pending');
       return { pending, done, overdue, total, percent, status };
@@ -1192,14 +1341,22 @@
         m.done.forEach(item => doneList.appendChild(buildCard(item)));
       }
 
+      const isPreview = Boolean(sharedPreviewItems);
+      document.getElementById('shared-banner').classList.toggle('open', isPreview);
+      document.getElementById('btn-add').style.display = isPreview ? 'none' : 'flex';
+
       const bytes = new Blob([JSON.stringify(data)]).size;
       document.getElementById('storage-size').textContent = bytes < 1024 ? `${bytes} B` : `${(bytes/1024).toFixed(1)} KB`;
 
       renderIsland(m);
-      persist();
+      if (!isPreview) persist();
     }
 
     function toggleDone(id, fromIsland) {
+      if (sharedPreviewItems) {
+        showToast("먼저 '내 목록에 가져오기'를 눌러주세요");
+        return;
+      }
       const item = data.items.find(i => i.id === id);
       if (!item) return;
       item.isDone = !item.isDone;
@@ -1255,6 +1412,10 @@
     }
 
     function openEditor(id = null) {
+      if (sharedPreviewItems) {
+        showToast("먼저 '내 목록에 가져오기'를 눌러주세요");
+        return;
+      }
       editingId = id;
       const overlay = document.getElementById('editor-overlay');
       const heading = document.getElementById('editor-heading');
@@ -1449,6 +1610,201 @@
       render();
     });
 
+    // MARK: - Sharing (App Link / List Snapshot Link / Checklist Text)
+    const BASE_SHARE_URL = 'https://thkinus.github.io/OneGlance/';
+
+    function getCleanAppUrl() {
+      if (location.protocol === 'http:' || location.protocol === 'https:') {
+        return `${location.origin}${location.pathname}`;
+      }
+      return BASE_SHARE_URL;
+    }
+
+    function encodeSharePayload(items) {
+      const compact = items.slice(0, 40).map(i => [
+        i.title,
+        i.isDone ? 1 : 0,
+        i.isPinned ? 1 : 0,
+        toLocalDateStr(i.dueAt || i.createdAt)
+      ]);
+      const json = JSON.stringify(compact);
+      const bytes = new TextEncoder().encode(json);
+      let bin = '';
+      bytes.forEach(b => { bin += String.fromCharCode(b); });
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodeSharePayload(encoded) {
+      const b64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
+      const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+      const bin = atob(b64 + pad);
+      const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+      const parsed = JSON.parse(new TextDecoder().decode(bytes));
+      if (!Array.isArray(parsed)) return null;
+      const nowTs = Date.now();
+      return parsed
+        .filter(row => Array.isArray(row) && typeof row[0] === 'string' && row[0].trim())
+        .map((row, idx) => ({
+          id: `shared-${idx}-${nowTs}`,
+          title: row[0].trim().slice(0, 80),
+          isDone: Boolean(row[1]),
+          isPinned: Boolean(row[2]),
+          createdAt: nowTs - idx,
+          dueAt: parseLocalDateStr(row[3]),
+          completedAt: row[1] ? nowTs : null
+        }));
+    }
+
+    function buildChecklistText() {
+      const m = getMetrics();
+      const lines = [`📋 오늘의 할 일 (${m.percent}% 완료 · ${m.done.length}/${m.total})`];
+      if (m.pending.length > 0) {
+        lines.push('');
+        lines.push('[할 일들]');
+        m.pending.forEach(i => {
+          const pin = i.isPinned ? '📌 ' : '';
+          const d = overdueDays(i);
+          const late = d >= 1 ? ` (+${d}일)` : '';
+          lines.push(`☐ ${pin}${i.title}${late}`);
+        });
+      }
+      if (m.done.length > 0) {
+        lines.push('');
+        lines.push('[한 일들]');
+        m.done.forEach(i => lines.push(`☑ ${i.title}`));
+      }
+      lines.push('');
+      lines.push(getCleanAppUrl());
+      return lines.join('\n');
+    }
+
+    async function copyText(text, toastMsg) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          showToast(toastMsg);
+          return true;
+        }
+      } catch (_) {}
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(toastMsg);
+        return true;
+      } catch (_) {
+        showToast('복사에 실패했어요. 주소를 길게 눌러 복사해주세요.');
+        return false;
+      }
+    }
+
+    async function triggerShare(payload, fallbackText, fallbackToast) {
+      if (navigator.share) {
+        try {
+          await navigator.share(payload);
+          document.getElementById('share-overlay').classList.remove('open');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      await copyText(fallbackText, fallbackToast);
+      document.getElementById('share-overlay').classList.remove('open');
+    }
+
+    function loadSharedFromHash() {
+      const hash = location.hash || '';
+      if (!hash.startsWith('#share=')) {
+        sharedPreviewItems = null;
+        return;
+      }
+      try {
+        const decoded = decodeSharePayload(hash.slice('#share='.length));
+        if (decoded && decoded.length > 0) {
+          sharedPreviewItems = decoded;
+          document.getElementById('shared-banner-text').textContent = `공유받은 목록 (${decoded.length}건)`;
+        }
+      } catch (_) {
+        sharedPreviewItems = null;
+      }
+    }
+
+    document.getElementById('btn-share').addEventListener('click', () => {
+      document.getElementById('share-url-preview').textContent = getCleanAppUrl();
+      document.getElementById('share-overlay').classList.add('open');
+    });
+    document.getElementById('share-close').addEventListener('click', () => {
+      document.getElementById('share-overlay').classList.remove('open');
+    });
+    document.getElementById('share-overlay').addEventListener('click', (e) => {
+      if (e.target.id === 'share-overlay') {
+        document.getElementById('share-overlay').classList.remove('open');
+      }
+    });
+    document.getElementById('btn-copy-app-url').addEventListener('click', () => {
+      copyText(getCleanAppUrl(), '앱 링크를 복사했어요!');
+    });
+    document.getElementById('btn-share-app').addEventListener('click', () => {
+      const url = getCleanAppUrl();
+      triggerShare(
+        { title: '한눈에 — 오늘의 할 일', text: '해야 할 일과 한 일을 한눈에 정리하는 초경량 할 일 앱', url },
+        url,
+        '앱 링크를 복사했어요!'
+      );
+    });
+    document.getElementById('btn-share-list-link').addEventListener('click', () => {
+      const src = activeItems();
+      if (src.length === 0) {
+        showToast('공유할 할 일이 아직 없어요');
+        return;
+      }
+      const listUrl = `${getCleanAppUrl()}#share=${encodeSharePayload(src)}`;
+      const m = getMetrics();
+      triggerShare(
+        { title: `한눈에 · 오늘의 할 일 (${m.percent}%)`, text: `내 오늘 할 일 목록을 공유해요 (${m.done.length}/${m.total} 완료)`, url: listUrl },
+        listUrl,
+        '내 할 일 목록 링크를 복사했어요!'
+      );
+    });
+    document.getElementById('btn-share-text').addEventListener('click', () => {
+      const txt = buildChecklistText();
+      triggerShare(
+        { title: '오늘의 할 일', text: txt },
+        txt,
+        '체크리스트 텍스트를 복사했어요!'
+      );
+    });
+
+    document.getElementById('btn-import-shared').addEventListener('click', () => {
+      if (!sharedPreviewItems) return;
+      const nowTs = Date.now();
+      const imported = sharedPreviewItems.map((i, idx) => ({
+        ...i,
+        id: `imp-${nowTs}-${idx}-${Math.random().toString(16).slice(2, 5)}`
+      }));
+      data.items = [...imported, ...data.items];
+      sharedPreviewItems = null;
+      history.replaceState(null, '', location.pathname);
+      showToast(`${imported.length}개 항목을 내 목록에 가져왔어요`);
+      render();
+    });
+    document.getElementById('btn-exit-shared').addEventListener('click', () => {
+      sharedPreviewItems = null;
+      history.replaceState(null, '', location.pathname);
+      showToast('내 할 일 목록으로 돌아왔어요');
+      render();
+    });
+    window.addEventListener('hashchange', () => {
+      loadSharedFromHash();
+      render();
+    });
+
     // Date label
     const now = new Date();
     const days = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1460,6 +1816,7 @@
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
+    loadSharedFromHash();
     render();
   </script>
 </body>
