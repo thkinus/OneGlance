@@ -1,0 +1,55 @@
+name: Build Unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build unsigned Release app (size-optimized -Osize)
+        run: |
+          xcodebuild \
+            -project OneGlance.xcodeproj \
+            -scheme OneGlance \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            clean build
+
+      - name: Package unsigned .ipa for Sideloadly / AltStore / SideStore
+        run: |
+          mkdir -p build/Payload
+          cp -r build/DerivedData/Build/Products/Release-iphoneos/OneGlance.app build/Payload/
+          cd build && zip -qry OneGlance.ipa Payload
+          ls -lh OneGlance.ipa
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OneGlance-ipa
+          path: build/OneGlance.ipa
+
+      - name: Publish direct download Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create latest build/OneGlance.ipa \
+            --title "한눈에 (OneGlance) iOS IPA" \
+            --notes "초경량 다이나믹 아일랜드 할 일 앱 iOS 설치 파일 (Sideloadly / AltStore / SideStore 서명용)" \
+            --clobber || \
+          gh release upload latest build/OneGlance.ipa --clobber
