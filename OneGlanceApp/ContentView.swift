@@ -73,21 +73,21 @@ struct ContentView: View {
             .padding(.bottom, 22)
         }
         .sheet(isPresented: $showingAddSheet) {
-            TaskEditorSheet(mode: .add, onSave: { title, dueDate in
+            TaskEditorSheet(mode: .add, onSave: { title, dueDate, isPinned in
                 withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
-                    store.addTask(title: title, dueDate: dueDate)
+                    store.addTask(title: title, dueDate: dueDate, isPinned: isPinned)
                 }
                 liveActivity.configurePulseTimer(store: store)
             })
-            .presentationDetents([.height(270)])
+            .presentationDetents([.height(315)])
             .presentationDragIndicator(.visible)
         }
         .sheet(item: $editingItem) { item in
             TaskEditorSheet(
                 mode: .edit(item),
-                onSave: { title, dueDate in
+                onSave: { title, dueDate, isPinned in
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-                        store.updateTask(id: item.id, title: title, dueDate: dueDate)
+                        store.updateTask(id: item.id, title: title, dueDate: dueDate, isPinned: isPinned)
                     }
                     liveActivity.configurePulseTimer(store: store)
                 },
@@ -98,7 +98,7 @@ struct ContentView: View {
                     liveActivity.configurePulseTimer(store: store)
                 }
             )
-            .presentationDetents([.height(310)])
+            .presentationDetents([.height(360)])
             .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showingSettings) {
@@ -293,6 +293,11 @@ struct ContentView: View {
                                 onMoveAcross: {
                                     store.setDone(!item.isDone, for: item.id)
                                     liveActivity.configurePulseTimer(store: store)
+                                },
+                                onTogglePin: {
+                                    withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+                                        store.togglePin(id: item.id)
+                                    }
                                 },
                                 onEdit: {
                                     editingItem = item

@@ -7,12 +7,14 @@ struct TodoActivityAttributes: ActivityAttributes {
     public struct TaskPreview: Codable, Hashable, Identifiable {
         public var id: String
         public var title: String
+        public var isPinned: Bool
         public var isOverdue: Bool
         public var overdueDays: Int
 
-        public init(id: String, title: String, isOverdue: Bool, overdueDays: Int) {
+        public init(id: String, title: String, isPinned: Bool = false, isOverdue: Bool, overdueDays: Int) {
             self.id = id
             self.title = title
+            self.isPinned = isPinned
             self.isOverdue = isOverdue
             self.overdueDays = overdueDays
         }

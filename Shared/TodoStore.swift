@@ -64,6 +64,7 @@ final class TodoStore: ObservableObject {
         items
             .filter { !$0.isDone }
             .sorted { lhs, rhs in
+                if lhs.isPinned != rhs.isPinned { return lhs.isPinned && !rhs.isPinned }
                 let lhsOverdue = lhs.overdueDays()
                 let rhsOverdue = rhs.overdueDays()
                 if lhsOverdue != rhsOverdue { return lhsOverdue > rhsOverdue }
@@ -113,10 +114,17 @@ final class TodoStore: ObservableObject {
         loadItems()
     }
 
-    func addTask(title: String, dueDate: Date = Date()) {
+    func addTask(title: String, dueDate: Date = Date(), isPinned: Bool = false) {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        let newItem = TodoItem(title: trimmed, isDone: false, createdAt: Date(), completedAt: nil, dueDate: dueDate)
+        let newItem = TodoItem(
+            title: trimmed,
+            isDone: false,
+            isPinned: isPinned,
+            createdAt: Date(),
+            completedAt: nil,
+            dueDate: dueDate
+        )
         items.insert(newItem, at: 0)
         persistAndSync()
     }
@@ -136,11 +144,18 @@ final class TodoStore: ObservableObject {
         persistAndSync()
     }
 
-    func updateTask(id: UUID, title: String, dueDate: Date) {
+    func togglePin(id: UUID) {
+        guard let idx = items.firstIndex(where: { $0.id == id }) else { return }
+        items[idx].isPinned.toggle()
+        persistAndSync()
+    }
+
+    func updateTask(id: UUID, title: String, dueDate: Date, isPinned: Bool) {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let idx = items.firstIndex(where: { $0.id == id }) else { return }
         items[idx].title = trimmed
         items[idx].dueDate = dueDate
+        items[idx].isPinned = isPinned
         persistAndSync()
     }
 
@@ -174,6 +189,7 @@ final class TodoStore: ObservableObject {
             return TodoActivityAttributes.TaskPreview(
                 id: item.id.uuidString,
                 title: item.title,
+                isPinned: item.isPinned,
                 isOverdue: days >= settings.overdueDaysThreshold,
                 overdueDays: days
             )

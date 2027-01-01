@@ -6,6 +6,7 @@ struct TodoItem: Identifiable, Codable, Equatable, Hashable {
     var id: UUID
     var title: String
     var isDone: Bool
+    var isPinned: Bool
     var createdAt: Date
     var completedAt: Date?
     /// Optional target day. Defaults to the day the item was created.
@@ -15,6 +16,7 @@ struct TodoItem: Identifiable, Codable, Equatable, Hashable {
         id: UUID = UUID(),
         title: String,
         isDone: Bool = false,
+        isPinned: Bool = false,
         createdAt: Date = Date(),
         completedAt: Date? = nil,
         dueDate: Date? = nil
@@ -22,9 +24,25 @@ struct TodoItem: Identifiable, Codable, Equatable, Hashable {
         self.id = id
         self.title = title
         self.isDone = isDone
+        self.isPinned = isPinned
         self.createdAt = createdAt
         self.completedAt = completedAt
         self.dueDate = dueDate ?? createdAt
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, title, isDone, isPinned, createdAt, completedAt, dueDate
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        title = try c.decode(String.self, forKey: .title)
+        isDone = try c.decode(Bool.self, forKey: .isDone)
+        isPinned = try c.decodeIfPresent(Bool.self, forKey: .isPinned) ?? false
+        createdAt = try c.decode(Date.self, forKey: .createdAt)
+        completedAt = try c.decodeIfPresent(Date.self, forKey: .completedAt)
+        dueDate = try c.decodeIfPresent(Date.self, forKey: .dueDate) ?? createdAt
     }
 
     /// Number of full calendar days overdue relative to `referenceDate`.

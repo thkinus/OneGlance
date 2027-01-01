@@ -335,7 +335,15 @@
     }
     .task-card.todo { background: var(--todo-card); color: var(--text); }
     .task-card.done { background: var(--done-card); color: var(--sub-text); }
+    .task-card.pinned {
+      border: 1.35px solid var(--text);
+      box-shadow: inset 3px 0 0 var(--text);
+    }
     .task-card.overdue { border: 1.25px solid rgba(255, 59, 48, 0.58); }
+    .task-card.pinned.overdue {
+      border: 1.35px solid rgba(255, 59, 48, 0.78);
+      box-shadow: inset 3px 0 0 #FF3B30;
+    }
 
     .card-main {
       display: flex;
@@ -349,9 +357,10 @@
       word-break: break-word;
     }
     .task-card.todo .card-title { font-weight: 500; }
+    .task-card.pinned .card-title { font-weight: 700; }
     .task-card.done .card-title { text-decoration: line-through; font-weight: 500; }
 
-    .todo-badge, .done-badge {
+    .todo-badge, .done-badge, .pin-badge {
       width: 15px;
       height: 15px;
       border-radius: 999px;
@@ -369,11 +378,39 @@
       border-color: #FF3B30;
       background: rgba(255, 59, 48, 0.16);
     }
+    .pin-badge {
+      color: var(--text);
+      background: transparent;
+    }
+    .pin-badge.overdue {
+      color: #FF3B30;
+    }
     .done-badge {
       background: rgba(52, 199, 89, 0.88);
       color: #ffffff;
       font-size: 9.5px;
       font-weight: 800;
+    }
+    .pin-toggle-btn {
+      width: 100%;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--divider);
+      background: var(--todo-card);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+    .pin-toggle-btn.active {
+      background: var(--fab-bg);
+      color: var(--fab-fg);
+      border-color: var(--fab-bg);
     }
     .overdue-tag {
       margin-top: 5px;
@@ -717,6 +754,10 @@
           <span style="font-size:12px; color:var(--sub-text)">직접 날짜 선택</span>
           <input id="editor-date" class="date-input" type="date" aria-label="목표 날짜 선택" />
         </div>
+        <button id="editor-pin-btn" class="pin-toggle-btn" type="button">
+          <span id="editor-pin-label">📌 맨 위에 고정 (오늘 꼭 하기)</span>
+          <span id="editor-pin-state">꺼짐</span>
+        </button>
         <div id="editor-edit-actions" class="action-row" style="display:none">
           <button id="editor-toggle" class="action-btn" type="button">완료로 옮기기</button>
           <button id="editor-delete" class="action-btn danger" type="button">삭제하기</button>
@@ -853,8 +894,10 @@
 
     let data = loadData();
     let editingId = null;
-    let selectedDueKey = 'today';
+    let editorPinned = false;
     let islandOpen = false;
+
+    const PIN_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 3a1 1 0 0 1 .7.29l4 4a1 1 0 0 1-1.41 1.42L18 7.41l-3.29 3.3.94 3.74a1 1 0 0 1-.26.95l-2 2a1 1 0 0 1-1.42 0L8.8 14.23l-4.1 4.1a1 1 0 1 1-1.41-1.42l4.1-4.1L4.2 9.63a1 1 0 0 1 0-1.41l2-2a1 1 0 0 1 .95-.26l3.74.94L14.2 3.6 12.9 2.3A1 1 0 0 1 13.6 1h.4L16 3Z"/></svg>';
 
     function persist() {
       try {
@@ -877,7 +920,7 @@
     function getMetrics() {
       const pending = data.items
         .filter(i => !i.isDone)
-        .sort((a, b) => overdueDays(b) - overdueDays(a) || b.createdAt - a.createdAt);
+        .sort((a, b) => Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned)) || overdueDays(b) - overdueDays(a) || b.createdAt - a.createdAt);
       const done = data.items
         .filter(i => i.isDone)
         .sort((a, b) => (b.completedAt || b.createdAt) - (a.completedAt || a.createdAt));
@@ -907,12 +950,6 @@
       root.setProperty('--body-size', s.body);
       root.setProperty('--header-size', s.header);
       document.getElementById('meta-theme-color').setAttribute('content', t.canvas);
-    }
-
-    function formatTime(ts) {
-      if (!ts) return '';
-      const d = new Date(ts);
-      return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')} 완료`;
     }
 
     function renderIsland(m) {
@@ -949,11 +986,14 @@
            </div>`
         : top.map(item => {
             const d = overdueDays(item);
+            const leading = item.isPinned
+              ? `<span style="color:${d >= 1 ? '#FF3B30' : '#ffffff'};display:inline-flex;align-items:center;flex-shrink:0">${PIN_SVG}</span>`
+              : `<span style="width:14px;height:14px;border-radius:999px;border:1.5px solid ${d >= 1 ? '#FF3B30' : 'rgba(255,255,255,0.55)'};flex-shrink:0"></span>`;
             return `
               <button type="button" class="island-row-btn" data-quick-done="${item.id}">
                 <span style="display:flex;align-items:center;gap:8px;min-width:0">
-                  <span style="width:14px;height:14px;border-radius:999px;border:1.5px solid ${d >= 1 ? '#FF3B30' : 'rgba(255,255,255,0.55)'};flex-shrink:0"></span>
-                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(item.title)}</span>
+                  ${leading}
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:${item.isPinned ? '700' : '500'}">${escapeHtml(item.title)}</span>
                 </span>
                 ${d >= 1
                   ? `<span style="font-size:10.5px;font-weight:700;color:#FF3B30;background:rgba(255,59,48,0.2);padding:2px 7px;border-radius:999px;flex-shrink:0">+${d}일</span>`
@@ -997,6 +1037,7 @@
     function buildCard(item) {
       const days = overdueDays(item);
       const isOverdue = !item.isDone && days >= 1;
+      const isPinned = !item.isDone && Boolean(item.isPinned);
 
       const wrap = document.createElement('div');
       wrap.className = 'card-wrap';
@@ -1006,11 +1047,13 @@
       cue.textContent = item.isDone ? '← 되돌리기' : '완료 →';
 
       const card = document.createElement('div');
-      card.className = `task-card ${item.isDone ? 'done' : 'todo'} ${isOverdue ? 'overdue' : ''}`;
+      card.className = `task-card ${item.isDone ? 'done' : 'todo'} ${isPinned ? 'pinned' : ''} ${isOverdue ? 'overdue' : ''}`;
 
       const prefix = item.isDone
         ? `<span class="done-badge">✓</span>`
-        : `<span class="todo-badge ${isOverdue ? 'overdue' : ''} ${isOverdue && data.settings.subtlePulse ? 'dot-pulse' : ''}"></span>`;
+        : (isPinned
+            ? `<span class="pin-badge ${isOverdue ? 'overdue' : ''} ${isOverdue && data.settings.subtlePulse ? 'dot-pulse' : ''}">${PIN_SVG}</span>`
+            : `<span class="todo-badge ${isOverdue ? 'overdue' : ''} ${isOverdue && data.settings.subtlePulse ? 'dot-pulse' : ''}"></span>`);
 
       const meta = isOverdue
         ? `<div class="overdue-tag">${days}일 지연됨</div>`
@@ -1202,6 +1245,15 @@
       });
     }
 
+    function syncPinUI() {
+      const btn = document.getElementById('editor-pin-btn');
+      const label = document.getElementById('editor-pin-label');
+      const stateEl = document.getElementById('editor-pin-state');
+      btn.classList.toggle('active', editorPinned);
+      label.textContent = editorPinned ? '📌 맨 위에 고정됨 (오늘 꼭 하기)' : '📌 맨 위에 고정 (강조)';
+      stateEl.textContent = editorPinned ? '켜짐 ✓' : '꺼짐';
+    }
+
     function openEditor(id = null) {
       editingId = id;
       const overlay = document.getElementById('editor-overlay');
@@ -1219,16 +1271,19 @@
         saveBtn.textContent = '저장';
         input.value = item.title;
         initialDateStr = toLocalDateStr(item.dueAt || item.createdAt);
+        editorPinned = Boolean(item.isPinned);
         actions.style.display = 'flex';
         toggleBtn.textContent = item.isDone ? '할 일로 되돌리기' : '완료로 옮기기';
       } else {
         heading.textContent = '할 일 추가';
         saveBtn.textContent = '추가';
         input.value = '';
+        editorPinned = false;
         actions.style.display = 'none';
       }
 
       syncDueUI(initialDateStr);
+      syncPinUI();
       overlay.classList.add('open');
       setTimeout(() => input.focus(), 80);
     }
@@ -1248,18 +1303,20 @@
         if (item) {
           item.title = text;
           item.dueAt = dueAt;
-          showToast('할 일을 수정했어요');
+          item.isPinned = editorPinned;
+          showToast(editorPinned ? '수정하고 맨 위에 고정했어요' : '할 일을 수정했어요');
         }
       } else {
         data.items.unshift({
           id: 't' + Date.now() + Math.random().toString(16).slice(2, 6),
           title: text,
           isDone: false,
+          isPinned: editorPinned,
           createdAt: Date.now(),
           dueAt,
           completedAt: null
         });
-        showToast('새 할 일을 추가했어요');
+        showToast(editorPinned ? '맨 위에 고정해서 추가했어요' : '새 할 일을 추가했어요');
       }
       closeEditor();
       render();
@@ -1349,6 +1406,10 @@
     });
     document.getElementById('editor-date').addEventListener('change', (e) => {
       syncDueUI(e.target.value);
+    });
+    document.getElementById('editor-pin-btn').addEventListener('click', () => {
+      editorPinned = !editorPinned;
+      syncPinUI();
     });
     document.getElementById('editor-toggle').addEventListener('click', () => {
       if (editingId) {

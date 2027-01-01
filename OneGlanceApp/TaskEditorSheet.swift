@@ -21,17 +21,18 @@ struct TaskEditorSheet: View {
     }
 
     let mode: Mode
-    let onSave: (String, Date) -> Void
+    let onSave: (String, Date, Bool) -> Void
     var onDelete: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @State private var text: String
     @State private var dueDate: Date
+    @State private var isPinned: Bool
     @FocusState private var isFocused: Bool
 
     init(
         mode: Mode,
-        onSave: @escaping (String, Date) -> Void,
+        onSave: @escaping (String, Date, Bool) -> Void,
         onDelete: (() -> Void)? = nil
     ) {
         self.mode = mode
@@ -42,15 +43,17 @@ struct TaskEditorSheet: View {
         case .add:
             _text = State(initialValue: "")
             _dueDate = State(initialValue: Date())
+            _isPinned = State(initialValue: false)
         case .edit(let item):
             _text = State(initialValue: item.title)
             _dueDate = State(initialValue: item.dueDate)
+            _isPinned = State(initialValue: item.isPinned)
         }
     }
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 14) {
                 TextField("무엇을 해야 하나요?", text: $text, axis: .vertical)
                     .lineLimit(1...3)
                     .textFieldStyle(.plain)
@@ -67,23 +70,44 @@ struct TaskEditorSheet: View {
                     }
 
                 // Quick date selector + calendar date picker
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 6) {
-                        Text("목표일")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    Text("목표일")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
 
-                        quickDateChip(label: "어제", offsetDays: -1)
-                        quickDateChip(label: "오늘", offsetDays: 0)
-                        quickDateChip(label: "내일", offsetDays: 1)
+                    quickDateChip(label: "어제", offsetDays: -1)
+                    quickDateChip(label: "오늘", offsetDays: 0)
+                    quickDateChip(label: "내일", offsetDays: 1)
 
-                        Spacer()
+                    Spacer()
 
-                        DatePicker("", selection: $dueDate, displayedComponents: .date)
-                            .labelsHidden()
-                            .datePickerStyle(.compact)
-                    }
+                    DatePicker("", selection: $dueDate, displayedComponents: .date)
+                        .labelsHidden()
+                        .datePickerStyle(.compact)
                 }
+
+                // Pin-to-top emphasis toggle
+                Button {
+                    isPinned.toggle()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: isPinned ? "pin.fill" : "pin")
+                            .font(.subheadline)
+                        Text(isPinned ? "맨 위에 고정됨 (오늘 꼭 하기)" : "맨 위에 고정 (강조)")
+                            .font(.subheadline.weight(.medium))
+                        Spacer()
+                        Image(systemName: isPinned ? "checkmark.circle.fill" : "circle")
+                            .font(.subheadline)
+                    }
+                    .foregroundStyle(isPinned ? Color(uiColor: .systemBackground) : Color.primary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(isPinned ? Color.primary : Color.secondary.opacity(0.1))
+                    )
+                }
+                .buttonStyle(.plain)
 
                 if case .edit = mode, let onDelete {
                     Button(role: .destructive) {
@@ -102,7 +126,7 @@ struct TaskEditorSheet: View {
                                 .fill(Color.red.opacity(0.1))
                         )
                     }
-                    .padding(.top, 4)
+                    .padding(.top, 2)
                 }
 
                 Spacer()
@@ -154,7 +178,7 @@ struct TaskEditorSheet: View {
     private func commitIfValid() {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        onSave(trimmed, dueDate)
+        onSave(trimmed, dueDate, isPinned)
         dismiss()
     }
 }

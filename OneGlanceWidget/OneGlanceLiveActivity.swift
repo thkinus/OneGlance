@@ -74,12 +74,12 @@ struct OneGlanceLiveActivity: Widget {
                             ForEach(state.previewTasks.prefix(3)) { task in
                                 Button(intent: ToggleTaskIntent(taskID: task.id)) {
                                     HStack(spacing: 8) {
-                                        Image(systemName: "circle")
-                                            .font(.system(size: 13, weight: .medium))
-                                            .foregroundStyle(task.isOverdue ? Color.statusRed : Color.white.opacity(0.55))
+                                        Image(systemName: task.isPinned ? "pin.fill" : "circle")
+                                            .font(.system(size: task.isPinned ? 11.5 : 13, weight: .medium))
+                                            .foregroundStyle(task.isOverdue ? Color.statusRed : (task.isPinned ? Color.white : Color.white.opacity(0.55)))
 
                                         Text(task.title)
-                                            .font(.system(size: 13, weight: .medium))
+                                            .font(.system(size: 13, weight: task.isPinned ? .bold : .medium))
                                             .foregroundStyle(.white)
                                             .lineLimit(1)
 

@@ -13,6 +13,7 @@ struct TaskCardView: View {
     let overdueThreshold: Int
     let subtlePulse: Bool
     let onMoveAcross: () -> Void
+    let onTogglePin: () -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
 
@@ -28,6 +29,10 @@ struct TaskCardView: View {
 
     private var isOverdue: Bool {
         !item.isDone && overdueDays >= overdueThreshold
+    }
+
+    private var isHighlightedPin: Bool {
+        !item.isDone && item.isPinned
     }
 
     var body: some View {
@@ -51,6 +56,12 @@ struct TaskCardView: View {
                             .opacity(subtlePulse ? pulseOpacity : 1.0)
                             .frame(width: 15, height: 15)
                             .padding(.top, 2)
+                    } else if isHighlightedPin {
+                        Image(systemName: "pin.fill")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(theme.primaryText)
+                            .frame(width: 15, height: 15)
+                            .padding(.top, 2)
                     } else {
                         Image(systemName: "circle")
                             .font(.system(size: 14))
@@ -60,7 +71,7 @@ struct TaskCardView: View {
                     }
 
                     Text(item.title)
-                        .font(.system(size: fontSize.bodySize, weight: .medium, design: fontChoice.swiftUIDesign))
+                        .font(.system(size: fontSize.bodySize, weight: isHighlightedPin ? .semibold : .medium, design: fontChoice.swiftUIDesign))
                         .foregroundStyle(item.isDone ? theme.secondaryText : theme.primaryText)
                         .strikethrough(item.isDone, color: theme.secondaryText.opacity(0.75))
                         .multilineTextAlignment(.leading)
@@ -86,8 +97,8 @@ struct TaskCardView: View {
                     .strokeBorder(
                         isOverdue
                             ? Color.statusRed.opacity(subtlePulse ? (0.28 + 0.35 * pulseOpacity) : 0.45)
-                            : theme.dividerColor.opacity(item.isDone ? 0.5 : 0.8),
-                        lineWidth: isOverdue ? 1.2 : 0.8
+                            : (isHighlightedPin ? theme.primaryText.opacity(0.55) : theme.dividerColor.opacity(item.isDone ? 0.5 : 0.8)),
+                        lineWidth: (isOverdue || isHighlightedPin) ? 1.3 : 0.8
                     )
             )
             .offset(x: dragOffset)
@@ -95,6 +106,18 @@ struct TaskCardView: View {
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .gesture(swipeGesture)
             .contextMenu {
+                if !item.isDone {
+                    Button {
+                        triggerHaptic(.light)
+                        onTogglePin()
+                    } label: {
+                        Label(
+                            item.isPinned ? "상단 고정 해제" : "맨 위에 고정 (강조)",
+                            systemImage: item.isPinned ? "pin.slash" : "pin.fill"
+                        )
+                    }
+                }
+
                 Button {
                     onEdit()
                 } label: {
