@@ -371,7 +371,7 @@
 
 /* Begin XCConfigurationList section */
 		C00000000000000000000000 /* Build configuration list for PBXProject "OneGlance" */ = {
-			isa = XCBuildConfigurationList;
+			isa = XCConfigurationList;
 			buildConfigurations = (
 				C00000000000000000000001 /* Debug */,
 				C00000000000000000000002 /* Release */,
@@ -380,7 +380,7 @@
 			defaultConfigurationName = Release;
 		};
 		C00000000000000000000010 /* Build configuration list for PBXNativeTarget "OneGlance" */ = {
-			isa = XCBuildConfigurationList;
+			isa = XCConfigurationList;
 			buildConfigurations = (
 				C00000000000000000000011 /* Debug */,
 				C00000000000000000000012 /* Release */,
@@ -389,7 +389,7 @@
 			defaultConfigurationName = Release;
 		};
 		C00000000000000000000020 /* Build configuration list for PBXNativeTarget "OneGlanceWidgetExtension" */ = {
-			isa = XCBuildConfigurationList;
+			isa = XCConfigurationList;
 			buildConfigurations = (
 				C00000000000000000000021 /* Debug */,
 				C00000000000000000000022 /* Release */,
