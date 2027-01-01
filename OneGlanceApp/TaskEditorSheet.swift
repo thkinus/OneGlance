@@ -66,20 +66,23 @@ struct TaskEditorSheet: View {
                         commitIfValid()
                     }
 
-                // Quick date selector
-                HStack(spacing: 8) {
-                    Text("목표일")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                // Quick date selector + calendar date picker
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 6) {
+                        Text("목표일")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
 
-                    quickDateChip(label: "오늘", offsetDays: 0)
-                    quickDateChip(label: "내일", offsetDays: 1)
+                        quickDateChip(label: "어제", offsetDays: -1)
+                        quickDateChip(label: "오늘", offsetDays: 0)
+                        quickDateChip(label: "내일", offsetDays: 1)
 
-                    Spacer()
+                        Spacer()
 
-                    DatePicker("", selection: $dueDate, displayedComponents: .date)
-                        .labelsHidden()
-                        .datePickerStyle(.compact)
+                        DatePicker("", selection: $dueDate, displayedComponents: .date)
+                            .labelsHidden()
+                            .datePickerStyle(.compact)
+                    }
                 }
 
                 if case .edit = mode, let onDelete {

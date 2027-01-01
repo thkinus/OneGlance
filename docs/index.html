@@ -349,33 +349,37 @@
       word-break: break-word;
     }
     .task-card.todo .card-title { font-weight: 500; }
-    .task-card.done .card-title { text-decoration: line-through; font-weight: 400; }
+    .task-card.done .card-title { text-decoration: line-through; font-weight: 500; }
 
-    .done-badge {
+    .todo-badge, .done-badge {
       width: 15px;
       height: 15px;
       border-radius: 999px;
-      background: rgba(52, 199, 89, 0.9);
-      color: #ffffff;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      margin-top: 2.5px;
+      flex-shrink: 0;
+    }
+    .todo-badge {
+      border: 1.5px solid var(--divider);
+      background: transparent;
+    }
+    .todo-badge.overdue {
+      border-color: #FF3B30;
+      background: rgba(255, 59, 48, 0.16);
+    }
+    .done-badge {
+      background: rgba(52, 199, 89, 0.88);
+      color: #ffffff;
       font-size: 9.5px;
       font-weight: 800;
-      margin-top: 2px;
-      flex-shrink: 0;
     }
     .overdue-tag {
       margin-top: 5px;
       font-size: 10.5px;
       font-weight: 700;
       color: #FF3B30;
-    }
-    .done-time {
-      margin-top: 4px;
-      font-size: 10.5px;
-      color: var(--sub-text);
-      opacity: 0.78;
     }
 
     /* Corner '+' FAB */
@@ -483,6 +487,24 @@
       background: var(--fab-bg);
       color: var(--fab-fg);
       border-color: var(--fab-bg);
+    }
+    .date-picker-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .date-input {
+      padding: 7px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--divider);
+      background: var(--todo-card);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      outline: none;
     }
     .action-row {
       display: flex;
@@ -686,10 +708,14 @@
         <div class="chip-row">
           <span style="font-size:12.5px; color:var(--sub-text); font-weight:600">목표일</span>
           <div class="chip-group">
+            <button type="button" class="chip" data-due="yesterday">어제</button>
             <button type="button" class="chip" data-due="today">오늘</button>
             <button type="button" class="chip" data-due="tomorrow">내일</button>
-            <button type="button" class="chip" data-due="yesterday">어제 (지연)</button>
           </div>
+        </div>
+        <div class="date-picker-row">
+          <span style="font-size:12px; color:var(--sub-text)">직접 날짜 선택</span>
+          <input id="editor-date" class="date-input" type="date" aria-label="목표 날짜 선택" />
         </div>
         <div id="editor-edit-actions" class="action-row" style="display:none">
           <button id="editor-toggle" class="action-btn" type="button">완료로 옮기기</button>
@@ -984,11 +1010,11 @@
 
       const prefix = item.isDone
         ? `<span class="done-badge">✓</span>`
-        : (isOverdue ? `<span class="status-dot ${data.settings.subtlePulse ? 'dot-pulse' : ''}" style="background:#FF3B30;margin-top:6px;width:7px;height:7px"></span>` : '');
+        : `<span class="todo-badge ${isOverdue ? 'overdue' : ''} ${isOverdue && data.settings.subtlePulse ? 'dot-pulse' : ''}"></span>`;
 
       const meta = isOverdue
         ? `<div class="overdue-tag">${days}일 지연됨</div>`
-        : (item.isDone && item.completedAt ? `<div class="done-time">${formatTime(item.completedAt)}</div>` : '');
+        : '';
 
       card.innerHTML = `
         <div class="card-main">
@@ -1139,11 +1165,41 @@
       render();
     }
 
-    function dueTimestampForKey(key) {
-      const now = new Date();
-      if (key === 'tomorrow') now.setDate(now.getDate() + 1);
-      if (key === 'yesterday') now.setDate(now.getDate() - 1);
-      return now.getTime();
+    function toLocalDateStr(ts) {
+      const d = new Date(ts);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function parseLocalDateStr(str) {
+      if (!str || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return Date.now();
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d, 12, 0, 0).getTime();
+    }
+
+    function dateStrOffset(offsetDays) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      return toLocalDateStr(d.getTime());
+    }
+
+    function syncDueUI(dateStr) {
+      const dateInput = document.getElementById('editor-date');
+      dateInput.value = dateStr;
+      const yesterdayStr = dateStrOffset(-1);
+      const todayStr = dateStrOffset(0);
+      const tomorrowStr = dateStrOffset(1);
+
+      let matchedKey = null;
+      if (dateStr === yesterdayStr) matchedKey = 'yesterday';
+      else if (dateStr === todayStr) matchedKey = 'today';
+      else if (dateStr === tomorrowStr) matchedKey = 'tomorrow';
+
+      document.querySelectorAll('[data-due]').forEach(c => {
+        c.classList.toggle('active', c.dataset.due === matchedKey);
+      });
     }
 
     function openEditor(id = null) {
@@ -1155,27 +1211,24 @@
       const actions = document.getElementById('editor-edit-actions');
       const toggleBtn = document.getElementById('editor-toggle');
 
+      let initialDateStr = dateStrOffset(0);
       if (id) {
         const item = data.items.find(i => i.id === id);
         if (!item) return;
         heading.textContent = '할 일 수정';
         saveBtn.textContent = '저장';
         input.value = item.title;
-        const diff = Math.round((startOfDayMs(item.dueAt || item.createdAt) - startOfDayMs(Date.now())) / 86400000);
-        selectedDueKey = diff <= -1 ? 'yesterday' : (diff >= 1 ? 'tomorrow' : 'today');
+        initialDateStr = toLocalDateStr(item.dueAt || item.createdAt);
         actions.style.display = 'flex';
         toggleBtn.textContent = item.isDone ? '할 일로 되돌리기' : '완료로 옮기기';
       } else {
         heading.textContent = '할 일 추가';
         saveBtn.textContent = '추가';
         input.value = '';
-        selectedDueKey = 'today';
         actions.style.display = 'none';
       }
 
-      document.querySelectorAll('[data-due]').forEach(c => {
-        c.classList.toggle('active', c.dataset.due === selectedDueKey);
-      });
+      syncDueUI(initialDateStr);
       overlay.classList.add('open');
       setTimeout(() => input.focus(), 80);
     }
@@ -1188,7 +1241,7 @@
     function saveEditor() {
       const text = document.getElementById('editor-input').value.trim();
       if (!text) return;
-      const dueAt = dueTimestampForKey(selectedDueKey);
+      const dueAt = parseLocalDateStr(document.getElementById('editor-date').value);
 
       if (editingId) {
         const item = data.items.find(i => i.id === editingId);
@@ -1289,11 +1342,13 @@
     });
     document.querySelectorAll('[data-due]').forEach(chip => {
       chip.addEventListener('click', () => {
-        selectedDueKey = chip.dataset.due;
-        document.querySelectorAll('[data-due]').forEach(c => {
-          c.classList.toggle('active', c.dataset.due === selectedDueKey);
-        });
+        const key = chip.dataset.due;
+        const offset = key === 'yesterday' ? -1 : (key === 'tomorrow' ? 1 : 0);
+        syncDueUI(dateStrOffset(offset));
       });
+    });
+    document.getElementById('editor-date').addEventListener('change', (e) => {
+      syncDueUI(e.target.value);
     });
     document.getElementById('editor-toggle').addEventListener('click', () => {
       if (editingId) {

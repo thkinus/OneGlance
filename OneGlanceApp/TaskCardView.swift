@@ -40,19 +40,27 @@ struct TaskCardView: View {
                 HStack(alignment: .top, spacing: 6) {
                     if item.isDone {
                         Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 13))
+                            .font(.system(size: 14))
                             .foregroundStyle(Color.statusGreen.opacity(0.85))
+                            .frame(width: 15, height: 15)
                             .padding(.top, 2)
                     } else if isOverdue {
-                        Circle()
-                            .fill(Color.statusRed)
-                            .frame(width: 7, height: 7)
+                        Image(systemName: "circle.inset.filled")
+                            .font(.system(size: 14))
+                            .foregroundStyle(Color.statusRed)
                             .opacity(subtlePulse ? pulseOpacity : 1.0)
-                            .padding(.top, 6)
+                            .frame(width: 15, height: 15)
+                            .padding(.top, 2)
+                    } else {
+                        Image(systemName: "circle")
+                            .font(.system(size: 14))
+                            .foregroundStyle(theme.dividerColor)
+                            .frame(width: 15, height: 15)
+                            .padding(.top, 2)
                     }
 
                     Text(item.title)
-                        .font(.system(size: fontSize.bodySize, weight: item.isDone ? .regular : .medium, design: fontChoice.swiftUIDesign))
+                        .font(.system(size: fontSize.bodySize, weight: .medium, design: fontChoice.swiftUIDesign))
                         .foregroundStyle(item.isDone ? theme.secondaryText : theme.primaryText)
                         .strikethrough(item.isDone, color: theme.secondaryText.opacity(0.75))
                         .multilineTextAlignment(.leading)
@@ -60,15 +68,11 @@ struct TaskCardView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                // Metadata strip (overdue badge or slide hint)
+                // Metadata strip (show only overdue badge on unfinished overdue items)
                 if isOverdue {
                     Text("\(overdueDays)일 지연됨")
                         .font(.system(size: 11, weight: .semibold, design: fontChoice.swiftUIDesign))
                         .foregroundStyle(Color.statusRed.opacity(0.9))
-                } else if item.isDone, let doneAt = item.completedAt {
-                    Text(Self.timeFormatter.string(from: doneAt))
-                        .font(.system(size: 10.5, weight: .regular, design: fontChoice.swiftUIDesign))
-                        .foregroundStyle(theme.secondaryText.opacity(0.75))
                 }
             }
             .padding(.horizontal, 11)
@@ -223,10 +227,4 @@ struct TaskCardView: View {
         let generator = UIImpactFeedbackGenerator(style: style)
         generator.impactOccurred()
     }
-
-    private static let timeFormatter: DateFormatter = {
-        let df = DateFormatter()
-        df.dateFormat = "HH:mm 완료"
-        return df
-    }()
 }
