@@ -900,6 +900,14 @@
           <strong id="storage-size" style="font-variant-numeric:tabular-nums">0 B</strong>
         </div>
 
+        <div class="setting-card" style="margin-bottom:8px">
+          <div>
+            <div style="font-weight:700">완료 항목 24시간 후 자동 정리</div>
+            <div style="font-size:11.5px; color:var(--sub-text); margin-top:2px">'한 일들'은 완료 후 하루가 지나면 자동 삭제됩니다</div>
+          </div>
+          <button id="btn-test-24h" class="mini-pill-btn" type="button">24시간 경과 테스트</button>
+        </div>
+
         <button id="btn-clear-done" class="action-btn danger" type="button" style="width:100%">완료된 항목 모두 비우기</button>
 
         <div class="install-tip">
@@ -946,6 +954,23 @@
         <div class="share-url-box">
           <span id="share-url-preview" class="share-url-text">https://thkinus.github.io/OneGlance/</span>
           <button id="btn-copy-app-url" class="mini-pill-btn primary" type="button">링크 복사</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- iOS-Style Long-Press Context Menu Sheet -->
+    <div id="context-overlay" class="sheet-overlay">
+      <div class="sheet" role="dialog" aria-modal="true">
+        <div class="sheet-handle"></div>
+        <div class="sheet-head" style="margin-bottom:10px">
+          <strong id="context-title" style="font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px">할 일 메뉴</strong>
+          <button id="context-close" class="muted-action" type="button">닫기</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button id="ctx-pin" class="action-btn" type="button" style="text-align:left;padding:12px 14px">📌 맨 위에 고정 (강조)</button>
+          <button id="ctx-edit" class="action-btn" type="button" style="text-align:left;padding:12px 14px">✏️ 수정하기</button>
+          <button id="ctx-toggle" class="action-btn" type="button" style="text-align:left;padding:12px 14px">✓ 완료로 옮기기</button>
+          <button id="ctx-delete" class="action-btn danger" type="button" style="text-align:left;padding:12px 14px">🗑 삭제하기</button>
         </div>
       </div>
     </div>
@@ -1250,7 +1275,7 @@
           if (!moved) {
             active = false;
             if (navigator.vibrate) navigator.vibrate(15);
-            openEditor(item.id);
+            openContextMenu(item.id);
           }
         }, 420);
       });
@@ -1305,7 +1330,7 @@
       card.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         clearTimeout(holdTimer);
-        openEditor(item.id);
+        openContextMenu(item.id);
       });
 
       wrap.appendChild(cue);
@@ -1819,6 +1844,77 @@
     });
     window.addEventListener('hashchange', () => {
       loadSharedFromHash();
+      render();
+    });
+
+    // MARK: - Long-Press Context Menu (Pin / Edit / Toggle / Delete)
+    let contextItemId = null;
+
+    function openContextMenu(id) {
+      if (sharedPreviewItems) {
+        showToast("먼저 '내 목록에 가져오기'를 눌러주세요");
+        return;
+      }
+      const item = data.items.find(i => i.id === id);
+      if (!item) return;
+      contextItemId = id;
+      document.getElementById('context-title').textContent = item.title;
+      const pinBtn = document.getElementById('ctx-pin');
+      pinBtn.style.display = item.isDone ? 'none' : 'block';
+      pinBtn.textContent = item.isPinned ? '📌 상단 고정 해제' : '📌 맨 위에 고정 (강조)';
+      document.getElementById('ctx-toggle').textContent = item.isDone ? '↩ 할 일로 되돌리기' : '✓ 완료로 옮기기';
+      document.getElementById('context-overlay').classList.add('open');
+    }
+
+    function closeContextMenu() {
+      document.getElementById('context-overlay').classList.remove('open');
+      contextItemId = null;
+    }
+
+    document.getElementById('context-close').addEventListener('click', closeContextMenu);
+    document.getElementById('context-overlay').addEventListener('click', (e) => {
+      if (e.target.id === 'context-overlay') closeContextMenu();
+    });
+    document.getElementById('ctx-pin').addEventListener('click', () => {
+      if (!contextItemId) return;
+      const item = data.items.find(i => i.id === contextItemId);
+      if (item) {
+        item.isPinned = !item.isPinned;
+        showToast(item.isPinned ? '맨 위에 고정했어요' : '상단 고정을 해제했어요');
+      }
+      closeContextMenu();
+      render();
+    });
+    document.getElementById('ctx-edit').addEventListener('click', () => {
+      const id = contextItemId;
+      closeContextMenu();
+      if (id) openEditor(id);
+    });
+    document.getElementById('ctx-toggle').addEventListener('click', () => {
+      const id = contextItemId;
+      closeContextMenu();
+      if (id) toggleDone(id, false);
+    });
+    document.getElementById('ctx-delete').addEventListener('click', () => {
+      if (!contextItemId) return;
+      data.items = data.items.filter(i => i.id !== contextItemId);
+      closeContextMenu();
+      showToast('할 일을 삭제했어요');
+      render();
+    });
+
+    // Test button in Settings to simulate 24h passing on completed items
+    document.getElementById('btn-test-24h').addEventListener('click', () => {
+      const doneItems = data.items.filter(i => i.isDone);
+      if (doneItems.length === 0) {
+        showToast('먼저 완료된 항목을 하나 만들어보세요');
+        return;
+      }
+      const oldTs = Date.now() - (25 * 60 * 60 * 1000);
+      doneItems.forEach(i => { i.completedAt = oldTs; });
+      pruneExpiredDone();
+      document.getElementById('settings-overlay').classList.remove('open');
+      showToast(`24시간 경과 시뮬레이션: 완료 ${doneItems.length}건 자동 정리됨`);
       render();
     });
 
