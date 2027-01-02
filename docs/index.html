@@ -1041,6 +1041,23 @@
     let editorPinned = false;
     let islandOpen = false;
 
+    const DONE_TTL_MS = 24 * 60 * 60 * 1000;
+
+    function pruneExpiredDone() {
+      const cutoff = Date.now() - DONE_TTL_MS;
+      const before = data.items.length;
+      data.items = data.items.filter(i => {
+        if (!i.isDone) return true;
+        const doneAt = i.completedAt || i.createdAt || Date.now();
+        return doneAt > cutoff;
+      });
+      if (data.items.length !== before) {
+        persist();
+        return true;
+      }
+      return false;
+    }
+
     const PIN_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 3a1 1 0 0 1 .7.29l4 4a1 1 0 0 1-1.41 1.42L18 7.41l-3.29 3.3.94 3.74a1 1 0 0 1-.26.95l-2 2a1 1 0 0 1-1.42 0L8.8 14.23l-4.1 4.1a1 1 0 1 1-1.41-1.42l4.1-4.1L4.2 9.63a1 1 0 0 1 0-1.41l2-2a1 1 0 0 1 .95-.26l3.74.94L14.2 3.6 12.9 2.3A1 1 0 0 1 13.6 1h.4L16 3Z"/></svg>';
 
     function activeItems() {
@@ -1816,6 +1833,16 @@
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && pruneExpiredDone()) {
+        render();
+      }
+    });
+    setInterval(() => {
+      if (pruneExpiredDone()) render();
+    }, 30 * 60 * 1000);
+
+    pruneExpiredDone();
     loadSharedFromHash();
     render();
   </script>

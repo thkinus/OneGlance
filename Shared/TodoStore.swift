@@ -52,6 +52,7 @@ final class TodoStore: ObservableObject {
     private init() {
         loadSettings()
         loadItems()
+        pruneExpiredCompletedTasks(sync: false)
         if items.isEmpty && !defaults.bool(forKey: "oneglance_seeded_v1") {
             seedStarterTasks()
             defaults.set(true, forKey: "oneglance_seeded_v1")
@@ -112,6 +113,28 @@ final class TodoStore: ObservableObject {
     func reloadFromDisk() {
         loadSettings()
         loadItems()
+        pruneExpiredCompletedTasks(sync: false)
+    }
+
+    /// Automatically removes completed tasks once 24 hours have passed since completion.
+    @discardableResult
+    func pruneExpiredCompletedTasks(olderThanHours: Double = 24, sync: Bool = true) -> Int {
+        let cutoff = Date().addingTimeInterval(-olderThanHours * 3600)
+        let beforeCount = items.count
+        items.removeAll { item in
+            guard item.isDone else { return false }
+            let doneTime = item.completedAt ?? item.createdAt
+            return doneTime <= cutoff
+        }
+        let removed = beforeCount - items.count
+        if removed > 0 {
+            if sync {
+                persistAndSync()
+            } else {
+                saveItems()
+            }
+        }
+        return removed
     }
 
     func addTask(title: String, dueDate: Date = Date(), isPinned: Bool = false) {

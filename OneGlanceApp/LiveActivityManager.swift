@@ -2,7 +2,10 @@ import Foundation
 import ActivityKit
 import Combine
 
-/// Coordinates starting, updating, and ending the Dynamic Island Live Activity.
+/// Coordinates starting, updating, auto-reviving, and ending the Dynamic Island Live Activity.
+/// Note: iOS ActivityKit enforces an 8-hour maximum lifetime per Live Activity session.
+/// This manager checks `.activityState == .active` and automatically starts a fresh session
+/// whenever the previous one has expired/ended or has been running for over 3 hours.
 @MainActor
 final class LiveActivityManager: ObservableObject {
     static let shared = LiveActivityManager()
@@ -13,24 +16,37 @@ final class LiveActivityManager: ObservableObject {
     private var pulseTimer: Timer?
     private var pulsePhase: Bool = false
 
+    private let lastStartKey = "oneglance_la_started_at_v1"
+    /// Restarting an active session after 3 hours while the app is open resets Apple's 8-hour clock.
+    private let refreshSessionInterval: TimeInterval = 3 * 3600
+
+    private var activeActivities: [Activity<TodoActivityAttributes>] {
+        Activity<TodoActivityAttributes>.activities.filter { $0.activityState == .active }
+    }
+
     private init() {
         refreshRunningState()
     }
 
     func refreshRunningState() {
-        isRunning = !Activity<TodoActivityAttributes>.activities.isEmpty
+        isRunning = !activeActivities.isEmpty
     }
 
     func syncIfNeeded(store: TodoStore = .shared) {
-        if store.settings.liveActivityEnabled {
-            if Activity<TodoActivityAttributes>.activities.isEmpty {
-                start(store: store)
-            } else {
-                update(store: store)
-            }
-            configurePulseTimer(store: store)
-        } else {
+        guard store.settings.liveActivityEnabled else {
             stopAll()
+            return
+        }
+
+        let active = activeActivities
+        let lastStarted = UserDefaults.standard.double(forKey: lastStartKey)
+        let age = lastStarted > 0 ? Date().timeIntervalSince1970 - lastStarted : .infinity
+
+        if active.isEmpty || age >= refreshSessionInterval {
+            restartFresh(store: store)
+        } else {
+            update(store: store)
+            configurePulseTimer(store: store)
         }
     }
 
@@ -41,12 +57,38 @@ final class LiveActivityManager: ObservableObject {
             return
         }
 
-        // Prevent duplicate Live Activities in Dynamic Island.
-        if !Activity<TodoActivityAttributes>.activities.isEmpty {
+        if !activeActivities.isEmpty {
             update(store: store)
+            configurePulseTimer(store: store)
             return
         }
 
+        requestNewActivity(store: store)
+    }
+
+    /// Cleanly ends any stale/ended/older activities and launches a fresh 8-hour Live Activity session.
+    func restartFresh(store: TodoStore = .shared) {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+            lastErrorMessage = "iPhone 설정 > 한눈에 > 실시간 현황을 켜주세요."
+            isRunning = false
+            return
+        }
+
+        let existing = Activity<TodoActivityAttributes>.activities
+        let finalState = store.makeContentState(pulsePhase: false)
+
+        Task {
+            for activity in existing {
+                await activity.end(
+                    ActivityContent(state: finalState, staleDate: nil),
+                    dismissalPolicy: .immediate
+                )
+            }
+            requestNewActivity(store: store)
+        }
+    }
+
+    private func requestNewActivity(store: TodoStore) {
         let attributes = TodoActivityAttributes(appName: "한눈에")
         let state = store.makeContentState(pulsePhase: pulsePhase)
 
@@ -56,6 +98,7 @@ final class LiveActivityManager: ObservableObject {
                 content: ActivityContent(state: state, staleDate: nil),
                 pushType: nil
             )
+            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: lastStartKey)
             lastErrorMessage = nil
             isRunning = true
             configurePulseTimer(store: store)
@@ -66,9 +109,19 @@ final class LiveActivityManager: ObservableObject {
     }
 
     func update(store: TodoStore = .shared) {
+        let active = activeActivities
+        guard !active.isEmpty else {
+            if store.settings.liveActivityEnabled {
+                requestNewActivity(store: store)
+            } else {
+                isRunning = false
+            }
+            return
+        }
+
         let state = store.makeContentState(pulsePhase: pulsePhase)
         Task {
-            for activity in Activity<TodoActivityAttributes>.activities {
+            for activity in active {
                 await activity.update(ActivityContent(state: state, staleDate: nil))
             }
             refreshRunningState()
@@ -85,6 +138,7 @@ final class LiveActivityManager: ObservableObject {
                     dismissalPolicy: .immediate
                 )
             }
+            UserDefaults.standard.removeObject(forKey: lastStartKey)
             isRunning = false
         }
     }
@@ -96,7 +150,7 @@ final class LiveActivityManager: ObservableObject {
         guard store.settings.liveActivityEnabled,
               store.settings.subtleOverduePulse,
               store.islandStatus == .overdue,
-              !Activity<TodoActivityAttributes>.activities.isEmpty else {
+              !activeActivities.isEmpty else {
             return
         }
 
